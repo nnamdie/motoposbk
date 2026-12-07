@@ -4,14 +4,14 @@ import { PaymentScheduleResponseDto } from './payment-schedule.response.dto';
 
 export class PaymentDistributionResponseDto {
   @ApiProperty({
-    description: 'Amount successfully applied to installments (in kobo)',
+    description: 'Amount successfully applied to installments (in naira)',
     example: 75000000,
   })
   appliedAmount!: number;
 
   @ApiProperty({
     description:
-      'Excess amount that could not be applied (overpayment in kobo)',
+      'Excess amount that could not be applied (overpayment in naira)',
     example: 0,
   })
   excessAmount!: number;

@@ -37,7 +37,7 @@ export class ExpenseResponseDto {
   reference?: string;
 
   @ApiProperty({
-    description: 'Amount of the expense in kobo/cents',
+    description: 'Amount of the expense in naira/cents',
     example: 500000,
   })
   amount!: number;

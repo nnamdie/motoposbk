@@ -70,7 +70,7 @@ export class PaymentScheduleService {
         i === numberOfInstallments ? lastInstallmentAmount : installmentAmount;
 
       const schedule = manager.create(PaymentSchedule, {
-        business: { ggId: businessId },
+        business: invoice.business,
         invoice,
 
         installmentNumber: i,
@@ -424,14 +424,14 @@ export class PaymentScheduleService {
   ): string {
     const { excessAmount, updatedSchedules, invoiceFullyPaid } = result;
 
-    let summary = `Payment of ₦${(originalAmount / 100).toLocaleString()} distributed`;
+    let summary = `Payment of ₦${Number(originalAmount).toLocaleString()} distributed`;
 
     if (updatedSchedules.length > 0) {
       summary += ` across ${updatedSchedules.length} installment${updatedSchedules.length > 1 ? 's' : ''}`;
     }
 
     if (excessAmount > 0) {
-      summary += `. Overpayment of ₦${(excessAmount / 100).toLocaleString()} recorded`;
+      summary += `. Overpayment of ₦${Number(excessAmount).toLocaleString()} recorded`;
     }
 
     if (invoiceFullyPaid) {

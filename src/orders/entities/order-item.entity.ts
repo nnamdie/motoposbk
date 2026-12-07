@@ -22,13 +22,13 @@ export class OrderItem extends TenantEntity {
   @Property({ type: 'int' })
   quantity!: number;
 
-  @Property({ type: 'decimal', precision: 10, scale: 2 })
+  @Property({ type: 'decimal', precision: 14, scale: 2 })
   unitPrice!: number; // Price at time of order
 
-  @Property({ type: 'decimal', precision: 10, scale: 2, default: 0 })
+  @Property({ type: 'decimal', precision: 14, scale: 2, default: 0 })
   discountAmount: number = 0; // Discount applied to this line item
 
-  @Property({ type: 'decimal', precision: 10, scale: 2 })
+  @Property({ type: 'decimal', precision: 14, scale: 2 })
   lineTotal!: number; // (quantity * unitPrice) - discountAmount
 
   @Property({ type: 'varchar', length: 10, default: 'NGN' })

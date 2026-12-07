@@ -15,6 +15,7 @@ import { PaymentType } from '../enums/payment-type.enum';
 import { CalculateCartRequestDto } from '../models/calculate-cart.request.dto';
 import { CreateOrderRequestDto } from '../models/create-order.request.dto';
 import { CreatePaymentRequestDto } from '../models/create-payment.request.dto';
+import { OrderLifecycleService } from '../services/order-lifecycle.service';
 import { OrdersService } from '../services/orders.service';
 import { OrdersController } from './orders.controller';
 
@@ -167,6 +168,10 @@ describe('OrdersController', () => {
         {
           provide: OrdersService,
           useValue: mockOrdersService,
+        },
+        {
+          provide: OrderLifecycleService,
+          useValue: { updateStatus: jest.fn(), cancel: jest.fn() },
         },
       ],
     })

@@ -26,19 +26,19 @@ export class OrderResponseDto {
   @ApiProperty({ description: 'Order items', type: [OrderItemResponseDto] })
   items!: OrderItemResponseDto[];
 
-  @ApiProperty({ description: 'Subtotal in kobo', example: 240000000 })
+  @ApiProperty({ description: 'Subtotal in naira', example: 240000000 })
   subtotal!: number;
 
-  @ApiProperty({ description: 'Tax amount in kobo', example: 7500000 })
+  @ApiProperty({ description: 'Tax amount in naira', example: 7500000 })
   taxAmount!: number;
 
-  @ApiProperty({ description: 'Discount amount in kobo', example: 10000000 })
+  @ApiProperty({ description: 'Discount amount in naira', example: 10000000 })
   discountAmount!: number;
 
-  @ApiProperty({ description: 'Shipping amount in kobo', example: 5000000 })
+  @ApiProperty({ description: 'Shipping amount in naira', example: 5000000 })
   shippingAmount!: number;
 
-  @ApiProperty({ description: 'Total amount in kobo', example: 242500000 })
+  @ApiProperty({ description: 'Total amount in naira', example: 242500000 })
   total!: number;
 
   @ApiProperty({ description: 'Currency', example: 'NGN' })

@@ -9,4 +9,7 @@ export enum PermissionCategory {
   REPORTS = 'reports',
   SETTINGS = 'settings',
   USERS = 'users',
+  ROLES = 'roles',
+  INVOICES = 'invoices',
+  AUDIT = 'audit',
 }

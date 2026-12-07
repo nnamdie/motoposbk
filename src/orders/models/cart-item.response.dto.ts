@@ -11,7 +11,7 @@ export class CartItemResponseDto {
   itemName!: string;
 
   @ApiProperty({
-    description: 'Current unit price in kobo',
+    description: 'Current unit price in naira',
     example: 120000000,
   })
   unitPrice!: number;
@@ -22,7 +22,7 @@ export class CartItemResponseDto {
   @ApiProperty({ description: 'Available stock', example: 5 })
   availableStock!: number;
 
-  @ApiProperty({ description: 'Line total in kobo', example: 240000000 })
+  @ApiProperty({ description: 'Line total in naira', example: 240000000 })
   lineTotal!: number;
 
   @ApiProperty({ description: 'Is available in stock', example: true })

@@ -12,7 +12,7 @@ import { PaymentMethod } from '../enums/payment-method.enum';
 
 export class CreatePaymentRequestDto {
   @ApiProperty({
-    description: 'Payment amount in kobo',
+    description: 'Payment amount in naira',
     example: 242500000,
   })
   @IsNumber()

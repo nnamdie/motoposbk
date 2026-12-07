@@ -44,7 +44,8 @@ export function generateSKU(
 }
 
 /**
- * Format currency amount
+ * Format a currency amount. Amounts are stored in major units (naira)
+ * with two decimal places.
  */
 export function formatCurrency(
   amount: number,
@@ -53,7 +54,7 @@ export function formatCurrency(
   return new Intl.NumberFormat('en-NG', {
     style: 'currency',
     currency: currency,
-  }).format(amount / 100); // Assuming amounts are stored in cents
+  }).format(amount);
 }
 
 /**

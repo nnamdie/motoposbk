@@ -1,25 +1,37 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
+import { Request } from 'express';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 
+import { MemberStatus } from '../enums/member-status.enum';
 import { JwtPayload } from '../models/jwt-payload';
+import { AccessControlService } from '../services/access-control.service';
 import { AuthService } from '../services/auth.service';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
   constructor(
     private readonly authService: AuthService,
+    private readonly accessControl: AccessControlService,
     configService: ConfigService,
   ) {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
       secretOrKey: configService.get('JWT_SECRET'),
+      passReqToCallback: true,
     });
   }
 
-  async validate(payload: JwtPayload) {
+  async validate(req: Request, payload: JwtPayload) {
+    // A token is only valid for the business it was issued for.
+    const routeBusiness = (req as any).params?.businessGgId;
+
+    if (routeBusiness && routeBusiness !== payload.businessId) {
+      throw new UnauthorizedException('Token was not issued for this business');
+    }
+
     const user = await this.authService.validateUser(payload.sub);
 
     if (!user) {
@@ -31,29 +43,18 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       payload.businessId,
     );
 
-    if (!member) {
+    if (!member || member.status !== MemberStatus.ACTIVE) {
       throw new UnauthorizedException('Member not found or inactive');
     }
 
-    // Extract permissions from roles and direct permissions
-    const rolePermissions = member.roles
-      .getItems()
-      .flatMap((role) => role.permissions.getItems().map((p) => p.key));
-
-    const directPermissions = member.directPermissions
-      .getItems()
-      .map((p) => p.key);
-
-    const allPermissions = [
-      ...new Set([...rolePermissions, ...directPermissions]),
-    ];
+    const allPermissions = this.accessControl.resolvePermissions(member);
 
     return {
       id: user.id,
       phone: user.phone,
       businessId: payload.businessId,
-      memberId: payload.memberId,
-      isOwner: payload.isOwner,
+      memberId: member.id,
+      isOwner: member.isOwner,
       roles: member.roles.getItems().map((role) => role.name),
       permissions: allPermissions,
       user,

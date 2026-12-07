@@ -13,8 +13,8 @@ import { ExpenseCategory } from '../enums/expense-category.enum';
 
 export class CreateExpenseRequestDto {
   @ApiProperty({
-    description: 'Amount of the expense in kobo/cents',
-    example: 500000, // 5000 NGN in kobo
+    description: 'Amount of the expense in naira/cents',
+    example: 500000, // 5000 NGN in naira
     minimum: 1,
   })
   @IsNotEmpty({ message: 'Amount is required' })

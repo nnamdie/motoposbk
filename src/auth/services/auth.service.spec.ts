@@ -11,6 +11,7 @@ import { Member } from '../entities/member.entity';
 import { User } from '../entities/user.entity';
 import { RequestOtpRequestDto } from '../models/request-otp.request.dto';
 import { VerifyOtpRequestDto } from '../models/verify-otp.request.dto';
+import { AccessControlService } from './access-control.service';
 import { AuthService } from './auth.service';
 
 describe('AuthService', () => {
@@ -92,6 +93,10 @@ describe('AuthService', () => {
         {
           provide: ConfigService,
           useValue: mockConfigService,
+        },
+        {
+          provide: AccessControlService,
+          useValue: { resolvePermissions: jest.fn().mockReturnValue([]) },
         },
         {
           provide: NotificationService,

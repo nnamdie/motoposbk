@@ -16,13 +16,13 @@ export class OrderItemResponseDto {
   @ApiProperty({ description: 'Quantity ordered', example: 2 })
   quantity!: number;
 
-  @ApiProperty({ description: 'Unit price in kobo', example: 120000000 })
+  @ApiProperty({ description: 'Unit price in naira', example: 120000000 })
   unitPrice!: number;
 
-  @ApiProperty({ description: 'Discount amount in kobo', example: 10000000 })
+  @ApiProperty({ description: 'Discount amount in naira', example: 10000000 })
   discountAmount!: number;
 
-  @ApiProperty({ description: 'Line total in kobo', example: 230000000 })
+  @ApiProperty({ description: 'Line total in naira', example: 230000000 })
   lineTotal!: number;
 
   @ApiProperty({ description: 'Currency', example: 'NGN' })

@@ -1,80 +1,46 @@
 # Multi-tenant EPOS - Development Tasks
 
-## Completed ✅
+## Done ✅
 
-### Project Scaffolding
-- [x] NestJS project structure setup
-- [x] MikroORM configuration
-- [x] Docker and Docker Compose setup
-- [x] Environment configuration
-- [x] Common modules (filters, interceptors, pipes)
-- [x] Base entities and DTOs
-- [x] Health check module
-- [x] API documentation setup (Swagger)
+### Foundation
+- [x] NestJS + MikroORM + PostgreSQL, Docker Compose (Postgres, MinIO, API)
+- [x] Migrations run on boot (`RUN_MIGRATIONS=true`), consolidated diff migration
+- [x] Common response helpers, validation, error filter, Swagger
 
-## In Progress 🔄
+### Tenancy, auth & access
+- [x] Business registration, platform admin approval / suspension
+- [x] OTP login, refresh tokens, tokens bound to a single business
+- [x] Permission catalogue seeded on boot, default roles on approval
+- [x] Roles, members and invitations API
+- [x] Audit log of every state-changing tenant request
 
-### Tenant Resolution & Authentication
-- [x] Business entity and registration flow
-- [x] User and Member entities
-- [x] JWT authentication strategy
-- [x] Tenant resolution guard
-- [x] Permission-based guards
-- [ ] Role and Permission entities
+### Inventory
+- [x] Items with SKU generation, update, soft delete, photos
+- [x] Stock entries for every movement, stock history, low stock
+- [x] Reservations with automatic allocation when stock arrives, expiry job
 
-## Pending 📋
+### Sales
+- [x] Cart pricing, orders (cash / transfer, one-off / installments)
+- [x] Order lifecycle with stock deduction on delivery, cancellation
+- [x] Invoices (send, void, overdue job), payment schedules
+- [x] Paystack and Flutterwave adapters, mock provider for development
+- [x] Signed, idempotent webhooks plus polling reconciliation
+- [x] Refunds (partial and full)
+- [x] Customer profiles with spend and balance
 
-### Core Entities & Business Logic
-- [x] Item entity with SKU auto-generation
-- [x] StockEntry entity and management
-- [x] Customer entity
-- [x] Order and OrderItem entities
-- [x] Invoice and Payment entities
-- [x] Expense entity
-- [x] Notification entity and system
-- [ ] AuditLog entities
+### Back office
+- [x] Expenses with approval
+- [x] Reports: summary, sales series, payments, receivables aging, top items, inventory valuation, expenses
+- [x] File storage (S3 compatible or local) with signature checks
 
-### API Endpoints
-- [x] Business registration endpoint
-- [x] Authentication endpoints (login, refresh)
-- [x] Business profile management
-- [x] Item management endpoints
-- [x] Stock management endpoints
-- [x] Order management endpoints
-- [x] Expense management endpoints
-- [ ] Invoice generation endpoints
-- [ ] Payment webhook endpoints
+### Quality
+- [x] Unit tests for providers, payment confirmation, webhooks, schedules, lifecycle, storage
 
-### Payment Integration
-- [x] Payment provider interface
-- [ ] Paystack adapter implementation
-- [ ] Flutterwave adapter implementation
-- [ ] Webhook handling and verification
-- [ ] Payment reconciliation
+## Next 📋
 
-### Notification System
-- [x] Notification provider interface
-- [x] WhatsApp(Twilio) adapter implementation
-- [x] SMS(Twilio) adapter implementation
-- [x] Event-driven notifications
-- [x] Notification templates with Mustache
-- [x] Logging provider for development mode
-- [x] Notification dispatch service
-
-### File Storage
-- [ ] S3-compatible storage service
-- [ ] Image upload endpoints
-- [ ] File management utilities
-
-### Advanced Features
-- [ ] Inventory reservation system
-- [ ] Pre-order/pre-sale handling
-- [ ] Payment plan and installments
-- [ ] Audit logging
-- [ ] Advanced reporting
-
-### Testing & Quality
-- [x] Unit tests for services
-
-### Deployment & Operations
-- [x] CI/CD pipeline
+- [ ] Customer-facing notifications (receipts, payment reminders). `Notification.receiver` is a `User`, so customers need their own channel first.
+- [ ] Record cost price on each order line so profit reports use historical cost instead of current cost
+- [ ] Report exports (CSV / PDF) for `reports.export`
+- [ ] E2E test suite against a throwaway database
+- [ ] Rate limiting on OTP and login endpoints
+- [ ] Move from aws-sdk v2 to v3 (v2 is in maintenance mode)

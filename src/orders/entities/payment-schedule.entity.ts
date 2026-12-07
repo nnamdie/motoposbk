@@ -18,10 +18,10 @@ export class PaymentSchedule extends TenantEntity {
   @Property({ type: 'date' })
   dueDate!: Date;
 
-  @Property({ type: 'decimal', precision: 10, scale: 2 })
+  @Property({ type: 'decimal', precision: 14, scale: 2 })
   amountDue!: number; // Original amount due for this installment
 
-  @Property({ type: 'decimal', precision: 10, scale: 2, default: 0 })
+  @Property({ type: 'decimal', precision: 14, scale: 2, default: 0 })
   amountPaid: number = 0; // Amount paid towards this installment
 
   @Property({ type: 'varchar', length: 3, default: 'NGN' })

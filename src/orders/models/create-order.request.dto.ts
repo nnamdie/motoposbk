@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
+  ArrayNotEmpty,
   IsArray,
   IsDateString,
   IsEnum,
@@ -35,6 +36,7 @@ export class CreateOrderRequestDto {
     type: [OrderItemRequestDto],
   })
   @IsArray()
+  @ArrayNotEmpty()
   @ValidateNested({ each: true })
   @Type(() => OrderItemRequestDto)
   items!: OrderItemRequestDto[];
@@ -66,7 +68,7 @@ export class CreateOrderRequestDto {
   paymentType!: PaymentType;
 
   @ApiPropertyOptional({
-    description: 'Down payment amount for installments (in kobo)',
+    description: 'Down payment amount for installments (in naira)',
     example: 50000000,
   })
   @ValidateIf((o) => o.paymentType === PaymentType.INSTALLMENT)

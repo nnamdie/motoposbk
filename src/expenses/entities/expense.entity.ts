@@ -8,8 +8,8 @@ import { ExpenseStatus } from '../enums/expense-status.enum';
 
 @Entity({ tableName: 'expenses' })
 export class Expense extends TenantEntity {
-  @Property({ type: 'decimal', precision: 10, scale: 2 })
-  amount!: number; // Amount in kobo/cents
+  @Property({ type: 'decimal', precision: 14, scale: 2 })
+  amount!: number; // Amount in naira/cents
 
   @Property({ type: 'varchar', length: 10, default: 'NGN' })
   currency: string = 'NGN';
