@@ -1,14 +1,23 @@
-import { EntityManager, EntityRepository, LockMode } from '@mikro-orm/core';
+import {
+  CreateRequestContext,
+  EntityManager,
+  EntityRepository,
+  LockMode,
+} from '@mikro-orm/core';
 import { InjectRepository } from '@mikro-orm/nestjs';
 import {
   BadRequestException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { Cron, CronExpression } from '@nestjs/schedule';
 
 import { User } from '../../auth/entities/user.entity';
 import { PaginatedQueryDto } from '../../common/models/paginated-query.dto';
 import { generateSKU } from '../../common/utils/helpers';
+import { getTenantBusiness } from '../../common/utils/tenant';
+import { StorageService, UploadedImage } from '../../storage/storage.service';
 import { Item } from '../entities/item.entity';
 import { ItemAttribute } from '../entities/item-attribute.entity';
 import { Reservation } from '../entities/reservation.entity';
@@ -21,10 +30,17 @@ import { AddStockRequestDto } from '../models/add-stock.request.dto';
 import { CreateItemRequestDto } from '../models/create-item.request.dto';
 import { CreateReservationRequestDto } from '../models/create-reservation.request.dto';
 import { ItemResponseDto } from '../models/item.response.dto';
+import { ListReservationsRequestDto } from '../models/list-reservations.request.dto';
+import { ReservationResponseDto } from '../models/reservation.response.dto';
 import { StockEntryResponseDto } from '../models/stock-entry.response.dto';
+import { UpdateItemRequestDto } from '../models/update-item.request.dto';
+
+const MAX_ITEM_IMAGES = 10;
 
 @Injectable()
 export class InventoryService {
+  private readonly logger = new Logger(InventoryService.name);
+
   constructor(
     @InjectRepository(Item)
     private readonly itemRepository: EntityRepository<Item>,
@@ -35,6 +51,7 @@ export class InventoryService {
     @InjectRepository(Reservation)
     private readonly reservationRepository: EntityRepository<Reservation>,
     private readonly em: EntityManager,
+    private readonly storage: StorageService,
   ) {}
 
   async createItem(
@@ -42,9 +59,15 @@ export class InventoryService {
     dto: CreateItemRequestDto,
     createdBy: User,
   ): Promise<ItemResponseDto> {
-    // Create item without SKU first
+    const business = await getTenantBusiness(this.em, businessId);
+    const attributeData = (dto.attributes || []).map((a) => ({
+      name: a.name,
+      value: a.value,
+    }));
+
     const item = this.itemRepository.create({
-      business: { ggId: businessId } as any,
+      business,
+      sku: generateSKU(dto.name, dto.modelNo, attributeData),
       name: dto.name,
       modelNo: dto.modelNo,
       description: dto.description,
@@ -59,36 +82,23 @@ export class InventoryService {
       trackStock: dto.trackStock ?? true,
       allowPreOrder: dto.allowPreOrder ?? false,
       barcode: dto.barcode,
-      createdBy: createdBy,
-      // SKU will be generated after attributes are created
+      createdBy,
     });
 
-    await this.em.persistAndFlush(item);
-
-    // Create attributes if provided
-    const attributeData: Array<{ name: string; value: string }> = [];
-
-    if (dto.attributes && dto.attributes.length > 0) {
-      const attributes = dto.attributes.map((attrDto) => {
-        attributeData.push({ name: attrDto.name, value: attrDto.value });
-        return this.itemAttributeRepository.create({
-          business: { ggId: businessId } as any,
-          item,
-          name: attrDto.name,
-          value: attrDto.value,
-          dataType: attrDto.dataType || 'string',
-          displayOrder: attrDto.displayOrder,
-          isActive: attrDto.isActive ?? true,
-          createdBy: createdBy,
-        });
+    for (const attrDto of dto.attributes || []) {
+      this.itemAttributeRepository.create({
+        business,
+        item,
+        name: attrDto.name,
+        value: attrDto.value,
+        dataType: attrDto.dataType || 'string',
+        displayOrder: attrDto.displayOrder,
+        isActive: attrDto.isActive ?? true,
+        createdBy,
       });
-
-      await this.em.persistAndFlush(attributes);
     }
 
-    // Generate SKU with access to attributes
-    item.sku = generateSKU(item.name, item.modelNo, attributeData);
-    await this.em.persistAndFlush(item);
+    await this.em.flush();
 
     // Reload item with attributes
     await this.em.populate(item, ['attributes']);
@@ -178,11 +188,22 @@ export class InventoryService {
       }
 
       const previousStock = item.totalStock;
-      const newStock = Math.max(0, previousStock + dto.quantity);
+      const newStock = previousStock + dto.quantity;
+
+      if (newStock < 0) {
+        throw new BadRequestException(
+          `Only ${previousStock} unit(s) in stock; cannot remove ${-dto.quantity}`,
+        );
+      }
+      if (newStock < item.reservedStock) {
+        throw new BadRequestException(
+          `${item.reservedStock} unit(s) are reserved for orders; stock cannot drop below that`,
+        );
+      }
 
       // Create stock entry
       const stockEntry = em.create(StockEntry, {
-        business: { ggId: businessId } as any,
+        business: item.business,
         item,
         type: dto.type,
         quantity: dto.quantity,
@@ -218,7 +239,7 @@ export class InventoryService {
     businessId: string,
     dto: CreateReservationRequestDto,
     reservedBy: User,
-  ): Promise<any> {
+  ): Promise<ReservationResponseDto> {
     return this.em.transactional(async (em) => {
       const item = await em.findOne(
         Item,
@@ -240,7 +261,7 @@ export class InventoryService {
       }
 
       const reservation = em.create(Reservation, {
-        business: { ggId: businessId } as any,
+        business: item.business,
         item,
         quantity: dto.quantity,
         type: dto.type,
@@ -254,65 +275,372 @@ export class InventoryService {
         createdBy: reservedBy,
       });
 
-      // If stock is available, fulfill immediately
-      if (item.availableStock >= dto.quantity) {
-        reservation.fulfilledQuantity = dto.quantity;
+      // Hold whatever is on the shelf now; the rest is allocated when
+      // stock arrives (oldest reservation first)
+      const allocated = item.trackStock
+        ? Math.min(item.availableStock, dto.quantity)
+        : dto.quantity;
+
+      if (item.trackStock) item.reservedStock += allocated;
+      reservation.fulfilledQuantity = allocated;
+      if (allocated >= dto.quantity) {
         reservation.status = ReservationStatus.FULFILLED;
         reservation.fulfilledAt = new Date();
         reservation.fulfilledBy = reservedBy;
-      } else {
-        // Reserve available stock
-        item.reservedStock += dto.quantity;
       }
 
       await em.persistAndFlush([reservation, item]);
 
-      return {
-        id: reservation.id,
-        status: reservation.status,
-        fulfilledQuantity: reservation.fulfilledQuantity,
-        remainingQuantity: reservation.remainingQuantity,
-      };
+      return this.mapToReservationResponse(reservation);
     });
   }
 
+  async updateItem(
+    businessId: string,
+    itemId: number,
+    dto: UpdateItemRequestDto,
+    updatedBy: User,
+  ): Promise<ItemResponseDto> {
+    const item = await this.itemRepository.findOne(
+      { id: itemId, business: { ggId: businessId } },
+      { populate: ['attributes'] },
+    );
+
+    if (!item) throw new NotFoundException('Item not found');
+
+    if (dto.trackStock === false && item.reservedStock > 0) {
+      throw new BadRequestException(
+        'Item has stock reserved for orders; finish or cancel them first',
+      );
+    }
+
+    const editable: Array<keyof UpdateItemRequestDto> = [
+      'name',
+      'modelNo',
+      'description',
+      'category',
+      'brand',
+      'images',
+      'costPrice',
+      'sellingPrice',
+      'discountPrice',
+      'unit',
+      'minimumStock',
+      'trackStock',
+      'allowPreOrder',
+      'barcode',
+      'status',
+    ];
+
+    for (const key of editable) {
+      if (dto[key] !== undefined) (item as any)[key] = dto[key];
+    }
+    item.updatedBy = updatedBy;
+
+    await this.em.flush();
+    return this.mapToItemResponse(item);
+  }
+
+  /**
+   * Soft delete: items referenced by orders can't be removed.
+   */
+  async discontinueItem(
+    businessId: string,
+    itemId: number,
+    updatedBy: User,
+  ): Promise<ItemResponseDto> {
+    return this.updateItem(
+      businessId,
+      itemId,
+      { status: ItemStatus.DISCONTINUED },
+      updatedBy,
+    );
+  }
+
+  async getStockHistory(
+    businessId: string,
+    itemId: number,
+    query: PaginatedQueryDto,
+  ): Promise<{ entries: StockEntryResponseDto[]; total: number }> {
+    const [entries, total] = await this.stockEntryRepository.findAndCount(
+      { item: { id: itemId }, business: { ggId: businessId } },
+      {
+        populate: ['item', 'processedBy'],
+        limit: query.limit,
+        offset: query.offset,
+        orderBy: { createdAt: 'DESC' },
+      },
+    );
+
+    return {
+      entries: entries.map((e) => this.mapToStockEntryResponse(e)),
+      total,
+    };
+  }
+
+  async getLowStockItems(businessId: string): Promise<ItemResponseDto[]> {
+    const items = await this.em.find(
+      Item,
+      {
+        business: { ggId: businessId },
+        status: ItemStatus.ACTIVE,
+        trackStock: true,
+        minimumStock: { $gt: 0 },
+      },
+      { populate: ['attributes'], orderBy: { name: 'ASC' } },
+    );
+
+    return items
+      .filter((i) => i.totalStock <= i.minimumStock)
+      .map((i) => this.mapToItemResponse(i));
+  }
+
+  async listReservations(
+    businessId: string,
+    query: ListReservationsRequestDto,
+  ): Promise<{ reservations: ReservationResponseDto[]; total: number }> {
+    const [reservations, total] = await this.reservationRepository.findAndCount(
+      {
+        business: { ggId: businessId },
+        ...(query.status && { status: query.status }),
+        ...(query.itemId && { item: { id: query.itemId } }),
+      },
+      {
+        populate: ['item'],
+        limit: query.limit,
+        offset: query.offset,
+        orderBy: { createdAt: 'ASC' },
+      },
+    );
+
+    return {
+      reservations: reservations.map((r) => this.mapToReservationResponse(r)),
+      total,
+    };
+  }
+
+  /**
+   * Cancel a manual reservation and return its held units to the shelf.
+   * Reservations created by orders are released by cancelling the order.
+   */
+  async cancelReservation(
+    businessId: string,
+    reservationId: number,
+  ): Promise<ReservationResponseDto> {
+    return this.em.transactional(async (em) => {
+      const reservation = await em.findOne(
+        Reservation,
+        { id: reservationId, business: { ggId: businessId } },
+        { populate: ['item'] },
+      );
+
+      if (!reservation) throw new NotFoundException('Reservation not found');
+      if (reservation.orderItem) {
+        throw new BadRequestException(
+          'This reservation belongs to an order. Cancel the order instead.',
+        );
+      }
+      if (
+        ![ReservationStatus.ACTIVE, ReservationStatus.FULFILLED].includes(
+          reservation.status,
+        )
+      ) {
+        throw new BadRequestException(
+          `Reservation is already ${reservation.status}`,
+        );
+      }
+
+      await this.releaseReservation(
+        em,
+        reservation,
+        ReservationStatus.CANCELLED,
+      );
+      return this.mapToReservationResponse(reservation);
+    });
+  }
+
+  /**
+   * Release manual reservations whose expiry date has passed.
+   */
+  @Cron(CronExpression.EVERY_HOUR)
+  @CreateRequestContext()
+  async expireReservations(): Promise<number> {
+    const expired = await this.em.find(
+      Reservation,
+      {
+        orderItem: null,
+        expiryDate: { $lt: new Date() },
+        status: {
+          $in: [ReservationStatus.ACTIVE, ReservationStatus.FULFILLED],
+        },
+      },
+      { limit: 500 },
+    );
+
+    for (const candidate of expired) {
+      await this.em.transactional(async (em) => {
+        const reservation = await em.findOneOrFail(Reservation, candidate.id);
+
+        await this.releaseReservation(
+          em,
+          reservation,
+          ReservationStatus.EXPIRED,
+        );
+      });
+    }
+
+    if (expired.length) {
+      this.logger.log(`Expired ${expired.length} reservation(s)`);
+    }
+    return expired.length;
+  }
+
+  async addItemImage(
+    businessId: string,
+    itemId: number,
+    file: UploadedImage | undefined,
+    user: User,
+  ): Promise<ItemResponseDto> {
+    const item = await this.findItemForUpdate(businessId, itemId);
+
+    if ((item.images?.length ?? 0) >= MAX_ITEM_IMAGES) {
+      throw new BadRequestException(
+        `An item can have at most ${MAX_ITEM_IMAGES} images`,
+      );
+    }
+
+    const url = await this.storage.uploadImage(file, businessId, 'items');
+
+    item.images = [...(item.images ?? []), url];
+    item.updatedBy = user;
+    await this.em.flush();
+
+    return this.getItemById(businessId, itemId);
+  }
+
+  async removeItemImage(
+    businessId: string,
+    itemId: number,
+    url: string,
+    user: User,
+  ): Promise<ItemResponseDto> {
+    const item = await this.findItemForUpdate(businessId, itemId);
+
+    if (!item.images?.includes(url)) {
+      throw new NotFoundException('This image is not on the item');
+    }
+
+    item.images = item.images.filter((i) => i !== url);
+    item.updatedBy = user;
+    await this.em.flush();
+    await this.storage.deleteByUrl(url, businessId);
+
+    return this.getItemById(businessId, itemId);
+  }
+
+  private async findItemForUpdate(businessId: string, itemId: number) {
+    const item = await this.em.findOne(Item, {
+      id: itemId,
+      business: { ggId: businessId },
+    });
+
+    if (!item) throw new NotFoundException('Item not found');
+    return item;
+  }
+
+  private async releaseReservation(
+    em: EntityManager,
+    reservation: Reservation,
+    status: ReservationStatus,
+  ): Promise<void> {
+    const item = await em.findOneOrFail(
+      Item,
+      { id: reservation.item.id },
+      { lockMode: LockMode.PESSIMISTIC_WRITE },
+    );
+
+    if (item.trackStock) {
+      item.reservedStock = Math.max(
+        0,
+        item.reservedStock - reservation.fulfilledQuantity,
+      );
+    }
+    reservation.status = status;
+    await em.flush();
+
+    // Freed units may satisfy someone else who is waiting
+    if (item.trackStock && reservation.fulfilledQuantity > 0) {
+      await this.fulfillReservations(em, item, undefined);
+    }
+  }
+
+  private mapToReservationResponse(r: Reservation): ReservationResponseDto {
+    return {
+      id: r.id,
+      itemId: r.item.id,
+      itemName: r.item.name,
+      itemSku: r.item.sku,
+      quantity: r.quantity,
+      fulfilledQuantity: r.fulfilledQuantity,
+      remainingQuantity: r.remainingQuantity,
+      type: r.type,
+      status: r.status,
+      customerName: r.customerName,
+      customerPhone: r.customerPhone,
+      reference: r.reference,
+      orderItemId: r.orderItem?.id,
+      expectedDate: r.expectedDate?.toISOString(),
+      expiryDate: r.expiryDate?.toISOString(),
+      fulfilledAt: r.fulfilledAt?.toISOString(),
+      createdAt: r.createdAt.toISOString(),
+    };
+  }
+
+  /**
+   * Allocate newly arrived stock to waiting reservations, oldest first.
+   * Allocated units move into reservedStock so they can't be sold to
+   * someone else, and the linked order line is updated.
+   */
   private async fulfillReservations(
     em: EntityManager,
     item: Item,
     processedBy: User,
   ): Promise<void> {
-    // Get oldest active reservations first
     const reservations = await em.find(
       Reservation,
       {
-        item: item,
+        item,
         status: ReservationStatus.ACTIVE,
+        $or: [{ expiryDate: null }, { expiryDate: { $gt: new Date() } }],
       },
       {
-        orderBy: { createdAt: 'ASC' as any },
+        orderBy: { createdAt: 'ASC' },
+        populate: ['orderItem'],
       },
     );
 
-    let availableStock = item.availableStock;
-
     for (const reservation of reservations) {
-      if (availableStock <= 0) break;
+      if (item.availableStock <= 0) break;
 
-      const fulfillableQuantity = Math.min(
+      const allocate = Math.min(
         reservation.remainingQuantity,
-        availableStock,
+        item.availableStock,
       );
 
-      if (fulfillableQuantity > 0) {
-        reservation.fulfilledQuantity += fulfillableQuantity;
-        item.reservedStock -= fulfillableQuantity;
-        availableStock -= fulfillableQuantity;
+      if (allocate <= 0) continue;
 
-        if (reservation.isFullyFulfilled) {
-          reservation.status = ReservationStatus.FULFILLED;
-          reservation.fulfilledAt = new Date();
-          reservation.fulfilledBy = processedBy;
-        }
+      reservation.fulfilledQuantity += allocate;
+      item.reservedStock += allocate;
+
+      if (reservation.orderItem) {
+        reservation.orderItem.reservedQuantity += allocate;
+        reservation.orderItem.fulfilledQuantity += allocate;
+      }
+
+      if (reservation.isFullyFulfilled) {
+        reservation.status = ReservationStatus.FULFILLED;
+        reservation.fulfilledAt = new Date();
+        reservation.fulfilledBy = processedBy;
       }
     }
 

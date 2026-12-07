@@ -358,8 +358,8 @@ describe('PaymentScheduleService', () => {
       expect(result.appliedAmount).toBe(25000);
       expect(result.excessAmount).toBe(5000);
       expect(result.updatedSchedules).toHaveLength(1);
-      expect(result.summary).toContain('Payment of ₦250 distributed');
-      expect(result.summary).toContain('Overpayment of ₦50 recorded');
+      expect(result.summary).toContain('Payment of ₦25,000 distributed');
+      expect(result.summary).toContain('Overpayment of ₦5,000 recorded');
     });
   });
 });

@@ -65,7 +65,9 @@ describe('PaymentProviderService', () => {
       getSupportedCurrencies: jest.fn(),
       isAvailable: jest.fn(),
       getConfigRequirements: jest.fn(),
-    };
+      verifyWebhookSignature: jest.fn(),
+      parseWebhookEvent: jest.fn(),
+    } as unknown as jest.Mocked<AbstractPaymentProvider>;
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [

@@ -4,6 +4,7 @@ import {
   Get,
   Param,
   ParseIntPipe,
+  Patch,
   Post,
   Query,
   UseGuards,
@@ -38,12 +39,16 @@ import {
   PaginatedResponseDto,
 } from '../../common/models/base-response.dto';
 import { PaginatedQueryDto } from '../../common/models/paginated-query.dto';
+import { ok } from '../../common/utils/response';
 import { CalculateCartRequestDto } from '../models/calculate-cart.request.dto';
 import { CalculateCartResponseDto } from '../models/calculate-cart.response.dto';
+import { CancelOrderRequestDto } from '../models/cancel-order.request.dto';
 import { CreateOrderRequestDto } from '../models/create-order.request.dto';
 import { CreatePaymentRequestDto } from '../models/create-payment.request.dto';
 import { OrderResponseDto } from '../models/order.response.dto';
 import { PaymentResponseDto } from '../models/payment.response.dto';
+import { UpdateOrderStatusRequestDto } from '../models/update-order-status.request.dto';
+import { OrderLifecycleService } from '../services/order-lifecycle.service';
 import { OrdersService } from '../services/orders.service';
 
 @ApiTags('Orders')
@@ -51,7 +56,10 @@ import { OrdersService } from '../services/orders.service';
 @Controller('business/:businessGgId/orders')
 @UseGuards(JwtAuthGuard, TenantResolveGuard, PermissionsGuard)
 export class OrdersController {
-  constructor(private readonly ordersService: OrdersService) {}
+  constructor(
+    private readonly ordersService: OrdersService,
+    private readonly lifecycleService: OrderLifecycleService,
+  ) {}
 
   @Post('calculate-cart')
   @ApiOperation({ summary: 'Calculate cart totals with current item prices' })
@@ -192,5 +200,60 @@ export class OrdersController {
       data: result,
       timestamp: new Date().toISOString(),
     };
+  }
+
+  @Patch(':orderId/status')
+  @RequirePermissions(PERMISSIONS.ORDERS.UPDATE)
+  @ApiOperation({
+    summary: 'Move an order forward',
+    description:
+      'Pending → Confirmed/Processing → Shipped → Delivered. Delivering removes the goods from stock and needs every unit to be allocated.',
+  })
+  @ApiBaseResponse({ status: 200, type: OrderResponseDto })
+  async updateStatus(
+    @GetTenantContext() tenantContext: TenantContext,
+    @CurrentUser() currentUser: AuthenticatedUser,
+    @Param('orderId', ParseIntPipe) orderId: number,
+    @Body() dto: UpdateOrderStatusRequestDto,
+  ): Promise<BaseResponseDto<OrderResponseDto>> {
+    await this.lifecycleService.updateStatus(
+      tenantContext.businessId,
+      orderId,
+      dto.status,
+      currentUser.user,
+      dto.notes,
+    );
+
+    return ok(
+      await this.ordersService.getOrderById(tenantContext.businessId, orderId),
+      `Order ${dto.status.toLowerCase()}`,
+    );
+  }
+
+  @Post(':orderId/cancel')
+  @RequirePermissions(PERMISSIONS.ORDERS.MANAGE)
+  @ApiOperation({
+    summary: 'Cancel an order',
+    description:
+      'Releases held stock (to the next waiting pre-order), voids the invoice and cancels pending transfers. Refund any money received first.',
+  })
+  @ApiBaseResponse({ status: 201, type: OrderResponseDto })
+  async cancel(
+    @GetTenantContext() tenantContext: TenantContext,
+    @CurrentUser() currentUser: AuthenticatedUser,
+    @Param('orderId', ParseIntPipe) orderId: number,
+    @Body() dto: CancelOrderRequestDto,
+  ): Promise<BaseResponseDto<OrderResponseDto>> {
+    await this.lifecycleService.cancel(
+      tenantContext.businessId,
+      orderId,
+      dto.reason,
+      currentUser.user,
+    );
+
+    return ok(
+      await this.ordersService.getOrderById(tenantContext.businessId, orderId),
+      'Order cancelled',
+    );
   }
 }

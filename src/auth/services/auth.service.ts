@@ -22,12 +22,14 @@ import { AuthOtp } from '../entities/auth-otp.entity';
 import { Member } from '../entities/member.entity';
 import { User } from '../entities/user.entity';
 import { MemberStatus } from '../enums/member-status.enum';
+import { JwtPayload } from '../models/jwt-payload';
 import { LoginResponseDto } from '../models/login.response.dto';
 import { RegisterBusinessRequestDto } from '../models/register-business.request.dto';
 import { RegisterBusinessResponseDto } from '../models/register-business.response.dto';
 import { RequestOtpRequestDto } from '../models/request-otp.request.dto';
 import { UserProfileDto } from '../models/user-profile.response.dto';
 import { VerifyOtpRequestDto } from '../models/verify-otp.request.dto';
+import { AccessControlService } from './access-control.service';
 
 @Injectable()
 export class AuthService {
@@ -44,6 +46,7 @@ export class AuthService {
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
     private readonly notificationService: NotificationService,
+    private readonly accessControl: AccessControlService,
   ) {}
 
   async registerBusiness(
@@ -146,10 +149,13 @@ export class AuthService {
     userId: number,
     businessId: string,
   ): Promise<Member | null> {
-    return this.memberRepository.findOne({
-      user: { id: userId },
-      business: { ggId: businessId },
-    });
+    return this.memberRepository.findOne(
+      {
+        user: { id: userId },
+        business: { ggId: businessId },
+      },
+      { populate: ['roles', 'roles.permissions', 'directPermissions'] },
+    );
   }
 
   async getProfile(
@@ -171,10 +177,10 @@ export class AuthService {
     const user = await this.userRepository.findOne({ id: currentUser.id });
 
     // Find membership
-    const member = await this.memberRepository.findOne({
-      user: currentUser,
-      business: business,
-    });
+    const member = await this.memberRepository.findOne(
+      { user: { id: currentUser.id }, business },
+      { populate: ['roles', 'roles.permissions', 'directPermissions'] },
+    );
 
     if (!member || member.status !== MemberStatus.ACTIVE) {
       throw new UnauthorizedException(
@@ -182,18 +188,7 @@ export class AuthService {
       );
     }
 
-    // Get permissions from roles and direct permissions
-    const rolePermissions = member.roles
-      .getItems()
-      .flatMap((role) => role.permissions.getItems().map((p) => p.key));
-
-    const directPermissions = member.directPermissions
-      .getItems()
-      .map((p) => p.key);
-
-    const allPermissions = [
-      ...new Set([...rolePermissions, ...directPermissions]),
-    ];
+    const allPermissions = this.accessControl.resolvePermissions(member);
     const roles = member.roles.getItems().map((role) => role.name);
 
     return {
@@ -395,8 +390,53 @@ export class AuthService {
     user.lastLoginAt = new Date();
     await this.em.flush();
 
-    // Generate tokens
-    const payload = {
+    return this.issueTokens(user, business, member);
+  }
+
+  async refreshTokens(
+    businessGgId: string,
+    refreshToken: string,
+  ): Promise<LoginResponseDto> {
+    let payload: JwtPayload;
+
+    try {
+      payload = this.jwtService.verify<JwtPayload>(refreshToken, {
+        secret: this.configService.get('JWT_REFRESH_SECRET'),
+      });
+    } catch {
+      throw new UnauthorizedException('Invalid or expired refresh token');
+    }
+
+    if (payload.businessId !== businessGgId) {
+      throw new UnauthorizedException('Refresh token is for another business');
+    }
+
+    const user = await this.validateUser(payload.sub);
+    const member = user
+      ? await this.getMemberByUserAndBusiness(user.id, businessGgId)
+      : null;
+
+    if (!member || member.status !== MemberStatus.ACTIVE) {
+      throw new UnauthorizedException('Member not found or inactive');
+    }
+
+    const business = await this.businessRepository.findOne({
+      ggId: businessGgId,
+    });
+
+    if (!business || business.status !== BusinessStatus.ACTIVE) {
+      throw new UnauthorizedException('Business is not active');
+    }
+
+    return this.issueTokens(user, business, member);
+  }
+
+  private issueTokens(
+    user: User,
+    business: Business,
+    member: Member,
+  ): LoginResponseDto {
+    const payload: JwtPayload = {
       sub: user.id,
       phone: user.phone,
       businessId: business.ggId,
@@ -404,15 +444,12 @@ export class AuthService {
       isOwner: member.isOwner,
     };
 
-    const accessToken = this.jwtService.sign(payload);
-    const refreshToken = this.jwtService.sign(payload, {
-      secret: this.configService.get('JWT_REFRESH_SECRET'),
-      expiresIn: this.configService.get('JWT_REFRESH_EXPIRES_IN'),
-    });
-
     return {
-      accessToken,
-      refreshToken,
+      accessToken: this.jwtService.sign(payload),
+      refreshToken: this.jwtService.sign(payload, {
+        secret: this.configService.get('JWT_REFRESH_SECRET'),
+        expiresIn: this.configService.get('JWT_REFRESH_EXPIRES_IN', '7d'),
+      }),
     };
   }
 

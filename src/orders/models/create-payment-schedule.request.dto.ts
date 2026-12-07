@@ -11,7 +11,7 @@ import { InstallmentFrequency } from '../enums/installment-frequency.enum';
 
 export class CreatePaymentScheduleRequestDto {
   @ApiProperty({
-    description: 'Total amount to be paid in installments (in kobo)',
+    description: 'Total amount to be paid in installments (in naira)',
     example: 100000000,
   })
   @IsNumber()
@@ -19,7 +19,7 @@ export class CreatePaymentScheduleRequestDto {
   totalAmount!: number;
 
   @ApiProperty({
-    description: 'Down payment amount (in kobo)',
+    description: 'Down payment amount (in naira)',
     example: 25000000,
   })
   @IsNumber()

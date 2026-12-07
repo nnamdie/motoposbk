@@ -25,7 +25,7 @@ export class StockEntryResponseDto {
   @ApiProperty({ example: 15 })
   newStock!: number;
 
-  @ApiProperty({ example: 80000000, description: 'Unit cost in kobo' })
+  @ApiProperty({ example: 80000000, description: 'Unit cost in naira' })
   unitCost?: number;
 
   @ApiProperty({ example: 'PO-2024-001' })

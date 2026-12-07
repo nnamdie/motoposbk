@@ -42,25 +42,25 @@ export class Invoice extends TenantEntity {
   @Property({ type: 'date' })
   dueDate!: Date;
 
-  @Property({ type: 'decimal', precision: 10, scale: 2 })
+  @Property({ type: 'decimal', precision: 14, scale: 2 })
   subtotal!: number;
 
-  @Property({ type: 'decimal', precision: 10, scale: 2, default: 0 })
+  @Property({ type: 'decimal', precision: 14, scale: 2, default: 0 })
   taxAmount: number = 0;
 
-  @Property({ type: 'decimal', precision: 10, scale: 2, default: 0 })
+  @Property({ type: 'decimal', precision: 14, scale: 2, default: 0 })
   discountAmount: number = 0;
 
-  @Property({ type: 'decimal', precision: 10, scale: 2, default: 0 })
+  @Property({ type: 'decimal', precision: 14, scale: 2, default: 0 })
   shippingAmount: number = 0;
 
-  @Property({ type: 'decimal', precision: 10, scale: 2 })
+  @Property({ type: 'decimal', precision: 14, scale: 2 })
   total!: number;
 
-  @Property({ type: 'decimal', precision: 10, scale: 2, default: 0 })
+  @Property({ type: 'decimal', precision: 14, scale: 2, default: 0 })
   paidAmount: number = 0;
 
-  @Property({ type: 'decimal', precision: 10, scale: 2 })
+  @Property({ type: 'decimal', precision: 14, scale: 2 })
   balanceAmount!: number; // total - paidAmount
 
   @Property({ type: 'varchar', length: 10, default: 'NGN' })

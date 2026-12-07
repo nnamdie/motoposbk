@@ -45,6 +45,10 @@ export class Reservation extends TenantEntity {
   @ManyToOne(() => User, { nullable: true })
   reservedBy?: User;
 
+  /** Order line this reservation is collecting stock for (pre-orders) */
+  @ManyToOne('OrderItem', { nullable: true })
+  orderItem?: any;
+
   @Property({ type: 'timestamptz', nullable: true })
   fulfilledAt?: Date;
 

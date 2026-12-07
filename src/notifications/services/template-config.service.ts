@@ -8,10 +8,8 @@ import { NotificationTemplate } from '../models/notification-template.interface'
 @Injectable()
 export class TemplateConfigService {
   private readonly logger = new Logger(TemplateConfigService.name);
-  private readonly templateDir = path.join(
-    process.cwd(),
-    'src/notifications/templates',
-  );
+  // Copied next to the compiled code by nest-cli "assets"
+  private readonly templateDir = path.join(__dirname, '..', 'templates');
   private templateCache: Map<string, NotificationTemplate> = new Map();
   private cacheInitialized = false;
 

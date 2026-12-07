@@ -1,9 +1,7 @@
-version: '3.8'
-
 services:
   # PostgreSQL Database
   postgres:
-    image: postgres:15-alpine
+    image: postgres:16-alpine
     container_name: epos-postgres
     restart: unless-stopped
     environment:
@@ -11,22 +9,45 @@ services:
       POSTGRES_USER: epos_user
       POSTGRES_PASSWORD: epos_password
     ports:
-      - "5432:5432"
+      - '5432:5432'
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U epos_user -d multi_tenant_epos']
+      interval: 5s
+      timeout: 5s
+      retries: 10
     networks:
       - epos-network
 
-  # Redis for caching and sessions
-  redis:
-    image: redis:7-alpine
-    container_name: epos-redis
+  # MinIO for S3-compatible storage (development)
+  minio:
+    image: minio/minio:latest
+    container_name: epos-minio
     restart: unless-stopped
     ports:
-      - "6379:6379"
+      - '9000:9000'
+      - '9001:9001'
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin123
+    command: server /data --console-address ":9001"
     volumes:
-      - redis_data:/data
+      - minio_data:/data
+    networks:
+      - epos-network
+
+  # Creates the uploads bucket and makes it publicly readable
+  minio-init:
+    image: minio/mc:latest
+    depends_on:
+      - minio
+    entrypoint: >
+      /bin/sh -c "
+      until mc alias set local http://minio:9000 minioadmin minioadmin123; do sleep 2; done;
+      mc mb --ignore-existing local/epos-uploads;
+      mc anonymous set download local/epos-uploads;
+      "
     networks:
       - epos-network
 
@@ -39,42 +60,34 @@ services:
     container_name: epos-app
     restart: unless-stopped
     ports:
-      - "3000:3000"
+      - '3011:3011'
+    env_file:
+      - .env
     environment:
-      DATABASE_HOST: postgres
-      DATABASE_PORT: 5432
-      DATABASE_USERNAME: epos_user
-      DATABASE_PASSWORD: epos_password
-      DATABASE_NAME: multi_tenant_epos
       NODE_ENV: production
+      RUN_MIGRATIONS: 'true'
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USERNAME: epos_user
+      DB_PASSWORD: epos_password
+      DB_DATABASE: multi_tenant_epos
+      STORAGE_DRIVER: s3
+      AWS_S3_ENDPOINT: http://minio:9000
+      AWS_S3_PUBLIC_URL: http://localhost:9000/epos-uploads
+      AWS_S3_BUCKET: epos-uploads
+      AWS_ACCESS_KEY_ID: minioadmin
+      AWS_SECRET_ACCESS_KEY: minioadmin123
+      AWS_S3_FORCE_PATH_STYLE: 'true'
     volumes:
       - ./uploads:/app/uploads
     depends_on:
-      - postgres
-      - redis
-    networks:
-      - epos-network
-
-  # MinIO for S3-compatible storage (development)
-  minio:
-    image: minio/minio:latest
-    container_name: epos-minio
-    restart: unless-stopped
-    ports:
-      - "9000:9000"
-      - "9001:9001"
-    environment:
-      MINIO_ROOT_USER: minioadmin
-      MINIO_ROOT_PASSWORD: minioadmin123
-    command: server /data --console-address ":9001"
-    volumes:
-      - minio_data:/data
+      postgres:
+        condition: service_healthy
     networks:
       - epos-network
 
 volumes:
   postgres_data:
-  redis_data:
   minio_data:
 
 networks:

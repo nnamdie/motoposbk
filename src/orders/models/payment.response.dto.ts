@@ -21,7 +21,7 @@ export class PaymentResponseDto {
   @ApiProperty({ description: 'Customer name', example: 'John Doe' })
   customerName!: string;
 
-  @ApiProperty({ description: 'Payment amount in kobo', example: 242500000 })
+  @ApiProperty({ description: 'Payment amount in naira', example: 242500000 })
   amount!: number;
 
   @ApiProperty({ description: 'Currency', example: 'NGN' })
@@ -105,7 +105,7 @@ export class PaymentResponseDto {
   })
   failureReason?: string;
 
-  @ApiProperty({ description: 'Refunded amount in kobo', example: 0 })
+  @ApiProperty({ description: 'Refunded amount in naira', example: 0 })
   refundedAmount!: number;
 
   @ApiPropertyOptional({
@@ -123,7 +123,10 @@ export class PaymentResponseDto {
   @ApiProperty({ description: 'Is refunded', example: false })
   isRefunded!: boolean;
 
-  @ApiProperty({ description: 'Refundable amount in kobo', example: 242500000 })
+  @ApiProperty({
+    description: 'Refundable amount in naira',
+    example: 242500000,
+  })
   refundableAmount!: number;
 
   @ApiProperty({ description: 'Created date', example: '2024-01-15T10:30:00Z' })

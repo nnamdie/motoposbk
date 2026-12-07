@@ -1,5 +1,10 @@
 import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
-import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiOperation,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
 
 import { ApiBaseResponse } from '@/common/decorators/base-response.decorator';
 import {
@@ -11,8 +16,10 @@ import {
   BaseResponseDto,
   ValidationErrorDto,
 } from '../../common/models/base-response.dto';
+import { JwtAuthGuard } from '../guards/jwt-auth.guard';
 import { TenantResolveGuard } from '../guards/tenant-resolve.guard';
 import { LoginResponseDto } from '../models/login.response.dto';
+import { RefreshTokenRequestDto } from '../models/refresh-token.request.dto';
 import { RegisterBusinessRequestDto } from '../models/register-business.request.dto';
 import { RegisterBusinessResponseDto } from '../models/register-business.response.dto';
 import { RequestOtpRequestDto } from '../models/request-otp.request.dto';
@@ -137,8 +144,37 @@ export class AuthController {
     };
   }
 
-  @Get('business/:businessGgId/profile')
+  @Post('business/:businessGgId/refresh')
   @UseGuards(TenantResolveGuard)
+  @ApiOperation({ summary: 'Exchange a refresh token for a new token pair' })
+  @ApiBaseResponse({
+    status: 200,
+    description: 'Tokens refreshed',
+    type: LoginResponseDto,
+  })
+  async refresh(
+    @Param('businessGgId') businessGgId: string,
+    @Body() dto: RefreshTokenRequestDto,
+  ): Promise<BaseResponseDto<LoginResponseDto>> {
+    const result = await this.authService.refreshTokens(
+      businessGgId,
+      dto.refreshToken,
+    );
+
+    return {
+      success: true,
+      data: result,
+      message: 'Tokens refreshed',
+      timestamp: new Date().toISOString(),
+    };
+  }
+
+  @Get('business/:businessGgId/me')
+  @UseGuards(TenantResolveGuard, JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Current member profile with roles and effective permissions',
+  })
   async getProfile(
     @Param('businessGgId') businessGgId: string,
     @CurrentUser() currentUser: AuthenticatedUser,

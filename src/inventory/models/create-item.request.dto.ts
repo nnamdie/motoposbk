@@ -75,7 +75,7 @@ export class CreateItemRequestDto {
 
   @ApiProperty({
     example: 80000000,
-    description: 'Cost price in kobo (800,000 NGN)',
+    description: 'Cost price in naira (800,000 NGN)',
   })
   @IsNumber()
   @Min(0)
@@ -83,7 +83,7 @@ export class CreateItemRequestDto {
 
   @ApiProperty({
     example: 120000000,
-    description: 'Selling price in kobo (1,200,000 NGN)',
+    description: 'Selling price in naira (1,200,000 NGN)',
   })
   @IsNumber()
   @Min(0)
@@ -91,7 +91,7 @@ export class CreateItemRequestDto {
 
   @ApiProperty({
     example: 110000000,
-    description: 'Discount price in kobo',
+    description: 'Discount price in naira',
     required: false,
   })
   @IsOptional()

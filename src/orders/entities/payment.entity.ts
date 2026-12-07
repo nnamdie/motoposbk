@@ -22,7 +22,7 @@ export class Payment extends TenantEntity {
   @ManyToOne(() => Customer)
   customer!: Customer;
 
-  @Property({ type: 'decimal', precision: 10, scale: 2 })
+  @Property({ type: 'decimal', precision: 14, scale: 2 })
   amount!: number;
 
   @Property({ type: 'varchar', length: 10, default: 'NGN' })
@@ -33,6 +33,9 @@ export class Payment extends TenantEntity {
 
   @Enum({ items: () => PaymentType, default: PaymentType.ONE_TIME })
   type: PaymentType = PaymentType.ONE_TIME;
+
+  @Property({ type: 'boolean', default: false })
+  isDownPayment: boolean = false; // Upfront part of an installment plan
 
   @Enum({ items: () => PaymentStatus, default: PaymentStatus.PENDING })
   status: PaymentStatus = PaymentStatus.PENDING;
@@ -80,7 +83,7 @@ export class Payment extends TenantEntity {
   @Property({ type: 'timestamptz', nullable: true })
   refundedAt?: Date; // When payment was refunded
 
-  @Property({ type: 'decimal', precision: 10, scale: 2, default: 0 })
+  @Property({ type: 'decimal', precision: 14, scale: 2, default: 0 })
   refundedAmount: number = 0;
 
   @ManyToOne(() => User, { nullable: true })

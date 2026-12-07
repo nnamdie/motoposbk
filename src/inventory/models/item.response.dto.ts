@@ -33,13 +33,13 @@ export class ItemResponseDto {
   })
   attributes!: ItemAttributeResponseDto[];
 
-  @ApiProperty({ example: 80000000, description: 'Cost price in kobo' })
+  @ApiProperty({ example: 80000000, description: 'Cost price in naira' })
   costPrice!: number;
 
-  @ApiProperty({ example: 120000000, description: 'Selling price in kobo' })
+  @ApiProperty({ example: 120000000, description: 'Selling price in naira' })
   sellingPrice!: number;
 
-  @ApiProperty({ example: 110000000, description: 'Discount price in kobo' })
+  @ApiProperty({ example: 110000000, description: 'Discount price in naira' })
   discountPrice?: number;
 
   @ApiProperty({ example: 'NGN' })

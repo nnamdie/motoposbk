@@ -83,7 +83,10 @@
             "expenses",
             "reports",
             "settings",
-            "users"
+            "users",
+            "roles",
+            "invoices",
+            "audit"
           ],
           "mappedType": "enum"
         },
@@ -1451,34 +1454,34 @@
         },
         "cost_price": {
           "name": "cost_price",
-          "type": "numeric(10,2)",
+          "type": "numeric(14,2)",
           "unsigned": false,
           "autoincrement": false,
           "primary": false,
           "nullable": false,
-          "precision": 10,
+          "precision": 14,
           "scale": 2,
           "mappedType": "decimal"
         },
         "selling_price": {
           "name": "selling_price",
-          "type": "numeric(10,2)",
+          "type": "numeric(14,2)",
           "unsigned": false,
           "autoincrement": false,
           "primary": false,
           "nullable": false,
-          "precision": 10,
+          "precision": 14,
           "scale": 2,
           "mappedType": "decimal"
         },
         "discount_price": {
           "name": "discount_price",
-          "type": "numeric(10,2)",
+          "type": "numeric(14,2)",
           "unsigned": false,
           "autoincrement": false,
           "primary": false,
           "nullable": true,
-          "precision": 10,
+          "precision": 14,
           "scale": 2,
           "mappedType": "decimal"
         },
@@ -1762,12 +1765,12 @@
         },
         "unit_cost": {
           "name": "unit_cost",
-          "type": "numeric(10,2)",
+          "type": "numeric(14,2)",
           "unsigned": false,
           "autoincrement": false,
           "primary": false,
           "nullable": true,
-          "precision": 10,
+          "precision": 14,
           "scale": 2,
           "mappedType": "decimal"
         },
@@ -1927,307 +1930,6 @@
             "processed_by_id"
           ],
           "localTableName": "public.stock_entries",
-          "referencedColumnNames": [
-            "id"
-          ],
-          "referencedTableName": "public.users",
-          "deleteRule": "set null",
-          "updateRule": "cascade"
-        }
-      },
-      "nativeEnums": {}
-    },
-    {
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "serial",
-          "unsigned": false,
-          "autoincrement": true,
-          "primary": true,
-          "nullable": false,
-          "mappedType": "integer"
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamptz",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "length": 6,
-          "mappedType": "datetime"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamptz",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "length": 6,
-          "mappedType": "datetime"
-        },
-        "business_id": {
-          "name": "business_id",
-          "type": "int",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "mappedType": "integer"
-        },
-        "created_by_id": {
-          "name": "created_by_id",
-          "type": "int",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": true,
-          "mappedType": "integer"
-        },
-        "updated_by_id": {
-          "name": "updated_by_id",
-          "type": "int",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": true,
-          "mappedType": "integer"
-        },
-        "item_id": {
-          "name": "item_id",
-          "type": "int",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "mappedType": "integer"
-        },
-        "quantity": {
-          "name": "quantity",
-          "type": "int",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "mappedType": "integer"
-        },
-        "fulfilled_quantity": {
-          "name": "fulfilled_quantity",
-          "type": "int",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "default": "0",
-          "mappedType": "integer"
-        },
-        "type": {
-          "name": "type",
-          "type": "text",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "default": "'Internal'",
-          "enumItems": [
-            "PreOrder",
-            "Order",
-            "Internal",
-            "Promotion"
-          ],
-          "mappedType": "enum"
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "default": "'Active'",
-          "enumItems": [
-            "Active",
-            "Fulfilled",
-            "Cancelled",
-            "Expired"
-          ],
-          "mappedType": "enum"
-        },
-        "customer_name": {
-          "name": "customer_name",
-          "type": "varchar(255)",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": true,
-          "length": 255,
-          "mappedType": "string"
-        },
-        "customer_phone": {
-          "name": "customer_phone",
-          "type": "varchar(20)",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": true,
-          "length": 20,
-          "mappedType": "string"
-        },
-        "reference": {
-          "name": "reference",
-          "type": "varchar(100)",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": true,
-          "length": 100,
-          "mappedType": "string"
-        },
-        "notes": {
-          "name": "notes",
-          "type": "text",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": true,
-          "mappedType": "text"
-        },
-        "expected_date": {
-          "name": "expected_date",
-          "type": "timestamptz",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": true,
-          "length": 6,
-          "mappedType": "datetime"
-        },
-        "expiry_date": {
-          "name": "expiry_date",
-          "type": "timestamptz",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": true,
-          "length": 6,
-          "mappedType": "datetime"
-        },
-        "reserved_by_id": {
-          "name": "reserved_by_id",
-          "type": "int",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": true,
-          "mappedType": "integer"
-        },
-        "fulfilled_at": {
-          "name": "fulfilled_at",
-          "type": "timestamptz",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": true,
-          "length": 6,
-          "mappedType": "datetime"
-        },
-        "fulfilled_by_id": {
-          "name": "fulfilled_by_id",
-          "type": "int",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": true,
-          "mappedType": "integer"
-        }
-      },
-      "name": "reservations",
-      "schema": "public",
-      "indexes": [
-        {
-          "keyName": "reservations_pkey",
-          "columnNames": [
-            "id"
-          ],
-          "composite": false,
-          "constraint": true,
-          "primary": true,
-          "unique": true
-        }
-      ],
-      "checks": [],
-      "foreignKeys": {
-        "reservations_business_id_foreign": {
-          "constraintName": "reservations_business_id_foreign",
-          "columnNames": [
-            "business_id"
-          ],
-          "localTableName": "public.reservations",
-          "referencedColumnNames": [
-            "id"
-          ],
-          "referencedTableName": "public.businesses",
-          "updateRule": "cascade"
-        },
-        "reservations_created_by_id_foreign": {
-          "constraintName": "reservations_created_by_id_foreign",
-          "columnNames": [
-            "created_by_id"
-          ],
-          "localTableName": "public.reservations",
-          "referencedColumnNames": [
-            "id"
-          ],
-          "referencedTableName": "public.users",
-          "deleteRule": "set null",
-          "updateRule": "cascade"
-        },
-        "reservations_updated_by_id_foreign": {
-          "constraintName": "reservations_updated_by_id_foreign",
-          "columnNames": [
-            "updated_by_id"
-          ],
-          "localTableName": "public.reservations",
-          "referencedColumnNames": [
-            "id"
-          ],
-          "referencedTableName": "public.users",
-          "deleteRule": "set null",
-          "updateRule": "cascade"
-        },
-        "reservations_item_id_foreign": {
-          "constraintName": "reservations_item_id_foreign",
-          "columnNames": [
-            "item_id"
-          ],
-          "localTableName": "public.reservations",
-          "referencedColumnNames": [
-            "id"
-          ],
-          "referencedTableName": "public.items",
-          "updateRule": "cascade"
-        },
-        "reservations_reserved_by_id_foreign": {
-          "constraintName": "reservations_reserved_by_id_foreign",
-          "columnNames": [
-            "reserved_by_id"
-          ],
-          "localTableName": "public.reservations",
-          "referencedColumnNames": [
-            "id"
-          ],
-          "referencedTableName": "public.users",
-          "deleteRule": "set null",
-          "updateRule": "cascade"
-        },
-        "reservations_fulfilled_by_id_foreign": {
-          "constraintName": "reservations_fulfilled_by_id_foreign",
-          "columnNames": [
-            "fulfilled_by_id"
-          ],
-          "localTableName": "public.reservations",
           "referencedColumnNames": [
             "id"
           ],
@@ -2494,12 +2196,12 @@
         },
         "amount": {
           "name": "amount",
-          "type": "numeric(10,2)",
+          "type": "numeric(14,2)",
           "unsigned": false,
           "autoincrement": false,
           "primary": false,
           "nullable": false,
-          "precision": 10,
+          "precision": 14,
           "scale": 2,
           "mappedType": "decimal"
         },
@@ -3028,59 +2730,59 @@
         },
         "subtotal": {
           "name": "subtotal",
-          "type": "numeric(10,2)",
+          "type": "numeric(14,2)",
           "unsigned": false,
           "autoincrement": false,
           "primary": false,
           "nullable": false,
-          "precision": 10,
+          "precision": 14,
           "scale": 2,
           "mappedType": "decimal"
         },
         "tax_amount": {
           "name": "tax_amount",
-          "type": "numeric(10,2)",
+          "type": "numeric(14,2)",
           "unsigned": false,
           "autoincrement": false,
           "primary": false,
           "nullable": false,
-          "precision": 10,
+          "precision": 14,
           "scale": 2,
           "default": "0",
           "mappedType": "decimal"
         },
         "discount_amount": {
           "name": "discount_amount",
-          "type": "numeric(10,2)",
+          "type": "numeric(14,2)",
           "unsigned": false,
           "autoincrement": false,
           "primary": false,
           "nullable": false,
-          "precision": 10,
+          "precision": 14,
           "scale": 2,
           "default": "0",
           "mappedType": "decimal"
         },
         "shipping_amount": {
           "name": "shipping_amount",
-          "type": "numeric(10,2)",
+          "type": "numeric(14,2)",
           "unsigned": false,
           "autoincrement": false,
           "primary": false,
           "nullable": false,
-          "precision": 10,
+          "precision": 14,
           "scale": 2,
           "default": "0",
           "mappedType": "decimal"
         },
         "total": {
           "name": "total",
-          "type": "numeric(10,2)",
+          "type": "numeric(14,2)",
           "unsigned": false,
           "autoincrement": false,
           "primary": false,
           "nullable": false,
-          "precision": 10,
+          "precision": 14,
           "scale": 2,
           "mappedType": "decimal"
         },
@@ -3381,35 +3083,35 @@
         },
         "unit_price": {
           "name": "unit_price",
-          "type": "numeric(10,2)",
+          "type": "numeric(14,2)",
           "unsigned": false,
           "autoincrement": false,
           "primary": false,
           "nullable": false,
-          "precision": 10,
+          "precision": 14,
           "scale": 2,
           "mappedType": "decimal"
         },
         "discount_amount": {
           "name": "discount_amount",
-          "type": "numeric(10,2)",
+          "type": "numeric(14,2)",
           "unsigned": false,
           "autoincrement": false,
           "primary": false,
           "nullable": false,
-          "precision": 10,
+          "precision": 14,
           "scale": 2,
           "default": "0",
           "mappedType": "decimal"
         },
         "line_total": {
           "name": "line_total",
-          "type": "numeric(10,2)",
+          "type": "numeric(14,2)",
           "unsigned": false,
           "autoincrement": false,
           "primary": false,
           "nullable": false,
-          "precision": 10,
+          "precision": 14,
           "scale": 2,
           "mappedType": "decimal"
         },
@@ -3585,6 +3287,329 @@
           "nullable": false,
           "mappedType": "integer"
         },
+        "created_by_id": {
+          "name": "created_by_id",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "mappedType": "integer"
+        },
+        "updated_by_id": {
+          "name": "updated_by_id",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "mappedType": "integer"
+        },
+        "item_id": {
+          "name": "item_id",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "mappedType": "integer"
+        },
+        "quantity": {
+          "name": "quantity",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "mappedType": "integer"
+        },
+        "fulfilled_quantity": {
+          "name": "fulfilled_quantity",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "default": "0",
+          "mappedType": "integer"
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "default": "'Internal'",
+          "enumItems": [
+            "PreOrder",
+            "Order",
+            "Internal",
+            "Promotion"
+          ],
+          "mappedType": "enum"
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "default": "'Active'",
+          "enumItems": [
+            "Active",
+            "Fulfilled",
+            "Cancelled",
+            "Expired"
+          ],
+          "mappedType": "enum"
+        },
+        "customer_name": {
+          "name": "customer_name",
+          "type": "varchar(255)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "length": 255,
+          "mappedType": "string"
+        },
+        "customer_phone": {
+          "name": "customer_phone",
+          "type": "varchar(20)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "length": 20,
+          "mappedType": "string"
+        },
+        "reference": {
+          "name": "reference",
+          "type": "varchar(100)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "length": 100,
+          "mappedType": "string"
+        },
+        "notes": {
+          "name": "notes",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "mappedType": "text"
+        },
+        "expected_date": {
+          "name": "expected_date",
+          "type": "timestamptz",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "length": 6,
+          "mappedType": "datetime"
+        },
+        "expiry_date": {
+          "name": "expiry_date",
+          "type": "timestamptz",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "length": 6,
+          "mappedType": "datetime"
+        },
+        "reserved_by_id": {
+          "name": "reserved_by_id",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "mappedType": "integer"
+        },
+        "order_item_id": {
+          "name": "order_item_id",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "mappedType": "integer"
+        },
+        "fulfilled_at": {
+          "name": "fulfilled_at",
+          "type": "timestamptz",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "length": 6,
+          "mappedType": "datetime"
+        },
+        "fulfilled_by_id": {
+          "name": "fulfilled_by_id",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "mappedType": "integer"
+        }
+      },
+      "name": "reservations",
+      "schema": "public",
+      "indexes": [
+        {
+          "keyName": "reservations_pkey",
+          "columnNames": [
+            "id"
+          ],
+          "composite": false,
+          "constraint": true,
+          "primary": true,
+          "unique": true
+        }
+      ],
+      "checks": [],
+      "foreignKeys": {
+        "reservations_business_id_foreign": {
+          "constraintName": "reservations_business_id_foreign",
+          "columnNames": [
+            "business_id"
+          ],
+          "localTableName": "public.reservations",
+          "referencedColumnNames": [
+            "id"
+          ],
+          "referencedTableName": "public.businesses",
+          "updateRule": "cascade"
+        },
+        "reservations_created_by_id_foreign": {
+          "constraintName": "reservations_created_by_id_foreign",
+          "columnNames": [
+            "created_by_id"
+          ],
+          "localTableName": "public.reservations",
+          "referencedColumnNames": [
+            "id"
+          ],
+          "referencedTableName": "public.users",
+          "deleteRule": "set null",
+          "updateRule": "cascade"
+        },
+        "reservations_updated_by_id_foreign": {
+          "constraintName": "reservations_updated_by_id_foreign",
+          "columnNames": [
+            "updated_by_id"
+          ],
+          "localTableName": "public.reservations",
+          "referencedColumnNames": [
+            "id"
+          ],
+          "referencedTableName": "public.users",
+          "deleteRule": "set null",
+          "updateRule": "cascade"
+        },
+        "reservations_item_id_foreign": {
+          "constraintName": "reservations_item_id_foreign",
+          "columnNames": [
+            "item_id"
+          ],
+          "localTableName": "public.reservations",
+          "referencedColumnNames": [
+            "id"
+          ],
+          "referencedTableName": "public.items",
+          "updateRule": "cascade"
+        },
+        "reservations_reserved_by_id_foreign": {
+          "constraintName": "reservations_reserved_by_id_foreign",
+          "columnNames": [
+            "reserved_by_id"
+          ],
+          "localTableName": "public.reservations",
+          "referencedColumnNames": [
+            "id"
+          ],
+          "referencedTableName": "public.users",
+          "deleteRule": "set null",
+          "updateRule": "cascade"
+        },
+        "reservations_order_item_id_foreign": {
+          "constraintName": "reservations_order_item_id_foreign",
+          "columnNames": [
+            "order_item_id"
+          ],
+          "localTableName": "public.reservations",
+          "referencedColumnNames": [
+            "id"
+          ],
+          "referencedTableName": "public.order_items",
+          "deleteRule": "set null",
+          "updateRule": "cascade"
+        },
+        "reservations_fulfilled_by_id_foreign": {
+          "constraintName": "reservations_fulfilled_by_id_foreign",
+          "columnNames": [
+            "fulfilled_by_id"
+          ],
+          "localTableName": "public.reservations",
+          "referencedColumnNames": [
+            "id"
+          ],
+          "referencedTableName": "public.users",
+          "deleteRule": "set null",
+          "updateRule": "cascade"
+        }
+      },
+      "nativeEnums": {}
+    },
+    {
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "unsigned": false,
+          "autoincrement": true,
+          "primary": true,
+          "nullable": false,
+          "mappedType": "integer"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamptz",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "length": 6,
+          "mappedType": "datetime"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "length": 6,
+          "mappedType": "datetime"
+        },
+        "business_id": {
+          "name": "business_id",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "mappedType": "integer"
+        },
         "updated_by_id": {
           "name": "updated_by_id",
           "type": "int",
@@ -3678,82 +3703,82 @@
         },
         "subtotal": {
           "name": "subtotal",
-          "type": "numeric(10,2)",
+          "type": "numeric(14,2)",
           "unsigned": false,
           "autoincrement": false,
           "primary": false,
           "nullable": false,
-          "precision": 10,
+          "precision": 14,
           "scale": 2,
           "mappedType": "decimal"
         },
         "tax_amount": {
           "name": "tax_amount",
-          "type": "numeric(10,2)",
+          "type": "numeric(14,2)",
           "unsigned": false,
           "autoincrement": false,
           "primary": false,
           "nullable": false,
-          "precision": 10,
+          "precision": 14,
           "scale": 2,
           "default": "0",
           "mappedType": "decimal"
         },
         "discount_amount": {
           "name": "discount_amount",
-          "type": "numeric(10,2)",
+          "type": "numeric(14,2)",
           "unsigned": false,
           "autoincrement": false,
           "primary": false,
           "nullable": false,
-          "precision": 10,
+          "precision": 14,
           "scale": 2,
           "default": "0",
           "mappedType": "decimal"
         },
         "shipping_amount": {
           "name": "shipping_amount",
-          "type": "numeric(10,2)",
+          "type": "numeric(14,2)",
           "unsigned": false,
           "autoincrement": false,
           "primary": false,
           "nullable": false,
-          "precision": 10,
+          "precision": 14,
           "scale": 2,
           "default": "0",
           "mappedType": "decimal"
         },
         "total": {
           "name": "total",
-          "type": "numeric(10,2)",
+          "type": "numeric(14,2)",
           "unsigned": false,
           "autoincrement": false,
           "primary": false,
           "nullable": false,
-          "precision": 10,
+          "precision": 14,
           "scale": 2,
           "mappedType": "decimal"
         },
         "paid_amount": {
           "name": "paid_amount",
-          "type": "numeric(10,2)",
+          "type": "numeric(14,2)",
           "unsigned": false,
           "autoincrement": false,
           "primary": false,
           "nullable": false,
-          "precision": 10,
+          "precision": 14,
           "scale": 2,
           "default": "0",
           "mappedType": "decimal"
         },
         "balance_amount": {
           "name": "balance_amount",
-          "type": "numeric(10,2)",
+          "type": "numeric(14,2)",
           "unsigned": false,
           "autoincrement": false,
           "primary": false,
           "nullable": false,
-          "precision": 10,
+          "precision": 14,
           "scale": 2,
           "mappedType": "decimal"
         },
@@ -4027,23 +4052,23 @@
         },
         "amount_due": {
           "name": "amount_due",
-          "type": "numeric(10,2)",
+          "type": "numeric(14,2)",
           "unsigned": false,
           "autoincrement": false,
           "primary": false,
           "nullable": false,
-          "precision": 10,
+          "precision": 14,
           "scale": 2,
           "mappedType": "decimal"
         },
         "amount_paid": {
           "name": "amount_paid",
-          "type": "numeric(10,2)",
+          "type": "numeric(14,2)",
           "unsigned": false,
           "autoincrement": false,
           "primary": false,
           "nullable": false,
-          "precision": 10,
+          "precision": 14,
           "scale": 2,
           "default": "0",
           "mappedType": "decimal"
@@ -4274,12 +4299,12 @@
         },
         "amount": {
           "name": "amount",
-          "type": "numeric(10,2)",
+          "type": "numeric(14,2)",
           "unsigned": false,
           "autoincrement": false,
           "primary": false,
           "nullable": false,
-          "precision": 10,
+          "precision": 14,
           "scale": 2,
           "mappedType": "decimal"
         },
@@ -4320,6 +4345,16 @@
             "Installment"
           ],
           "mappedType": "enum"
+        },
+        "is_down_payment": {
+          "name": "is_down_payment",
+          "type": "boolean",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "default": "false",
+          "mappedType": "boolean"
         },
         "status": {
           "name": "status",
@@ -4478,12 +4513,12 @@
         },
         "refunded_amount": {
           "name": "refunded_amount",
-          "type": "numeric(10,2)",
+          "type": "numeric(14,2)",
           "unsigned": false,
           "autoincrement": false,
           "primary": false,
           "nullable": false,
-          "precision": 10,
+          "precision": 14,
           "scale": 2,
           "default": "0",
           "mappedType": "decimal"
@@ -4817,6 +4852,401 @@
           "updateRule": "cascade"
         }
       },
+      "nativeEnums": {}
+    },
+    {
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "unsigned": false,
+          "autoincrement": true,
+          "primary": true,
+          "nullable": false,
+          "mappedType": "integer"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamptz",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "length": 6,
+          "mappedType": "datetime"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "length": 6,
+          "mappedType": "datetime"
+        },
+        "business_id": {
+          "name": "business_id",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "mappedType": "integer"
+        },
+        "actor_id": {
+          "name": "actor_id",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "mappedType": "integer"
+        },
+        "actor_name": {
+          "name": "actor_name",
+          "type": "varchar(255)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "length": 255,
+          "mappedType": "string"
+        },
+        "member_id": {
+          "name": "member_id",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "mappedType": "integer"
+        },
+        "method": {
+          "name": "method",
+          "type": "varchar(10)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "length": 10,
+          "mappedType": "string"
+        },
+        "path": {
+          "name": "path",
+          "type": "varchar(500)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "length": 500,
+          "mappedType": "string"
+        },
+        "action": {
+          "name": "action",
+          "type": "varchar(150)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "length": 150,
+          "mappedType": "string"
+        },
+        "resource_type": {
+          "name": "resource_type",
+          "type": "varchar(50)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "length": 50,
+          "mappedType": "string"
+        },
+        "resource_id": {
+          "name": "resource_id",
+          "type": "varchar(50)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "length": 50,
+          "mappedType": "string"
+        },
+        "status_code": {
+          "name": "status_code",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "mappedType": "integer"
+        },
+        "success": {
+          "name": "success",
+          "type": "boolean",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "mappedType": "boolean"
+        },
+        "payload": {
+          "name": "payload",
+          "type": "jsonb",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "mappedType": "json"
+        },
+        "error_message": {
+          "name": "error_message",
+          "type": "varchar(1000)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "length": 1000,
+          "mappedType": "string"
+        },
+        "ip_address": {
+          "name": "ip_address",
+          "type": "varchar(64)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "length": 64,
+          "mappedType": "string"
+        },
+        "user_agent": {
+          "name": "user_agent",
+          "type": "varchar(500)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "length": 500,
+          "mappedType": "string"
+        },
+        "duration_ms": {
+          "name": "duration_ms",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "mappedType": "integer"
+        }
+      },
+      "name": "audit_logs",
+      "schema": "public",
+      "indexes": [
+        {
+          "keyName": "audit_logs_business_id_created_at_index",
+          "columnNames": [
+            "business_id",
+            "created_at"
+          ],
+          "composite": true,
+          "constraint": false,
+          "primary": false,
+          "unique": false
+        },
+        {
+          "keyName": "audit_logs_pkey",
+          "columnNames": [
+            "id"
+          ],
+          "composite": false,
+          "constraint": true,
+          "primary": true,
+          "unique": true
+        }
+      ],
+      "checks": [],
+      "foreignKeys": {
+        "audit_logs_business_id_foreign": {
+          "constraintName": "audit_logs_business_id_foreign",
+          "columnNames": [
+            "business_id"
+          ],
+          "localTableName": "public.audit_logs",
+          "referencedColumnNames": [
+            "id"
+          ],
+          "referencedTableName": "public.businesses",
+          "updateRule": "cascade"
+        },
+        "audit_logs_actor_id_foreign": {
+          "constraintName": "audit_logs_actor_id_foreign",
+          "columnNames": [
+            "actor_id"
+          ],
+          "localTableName": "public.audit_logs",
+          "referencedColumnNames": [
+            "id"
+          ],
+          "referencedTableName": "public.users",
+          "deleteRule": "set null",
+          "updateRule": "cascade"
+        }
+      },
+      "nativeEnums": {}
+    },
+    {
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "unsigned": false,
+          "autoincrement": true,
+          "primary": true,
+          "nullable": false,
+          "mappedType": "integer"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamptz",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "length": 6,
+          "mappedType": "datetime"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "length": 6,
+          "mappedType": "datetime"
+        },
+        "provider": {
+          "name": "provider",
+          "type": "varchar(30)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "length": 30,
+          "mappedType": "string"
+        },
+        "event_id": {
+          "name": "event_id",
+          "type": "varchar(255)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "length": 255,
+          "mappedType": "string"
+        },
+        "event_type": {
+          "name": "event_type",
+          "type": "varchar(100)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "length": 100,
+          "mappedType": "string"
+        },
+        "reference": {
+          "name": "reference",
+          "type": "varchar(100)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "length": 100,
+          "mappedType": "string"
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "default": "'Received'",
+          "enumItems": [
+            "Received",
+            "Processed",
+            "Ignored",
+            "Failed"
+          ],
+          "mappedType": "enum"
+        },
+        "payload": {
+          "name": "payload",
+          "type": "jsonb",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "mappedType": "json"
+        },
+        "error": {
+          "name": "error",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "mappedType": "text"
+        },
+        "processed_at": {
+          "name": "processed_at",
+          "type": "timestamptz",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "length": 6,
+          "mappedType": "datetime"
+        }
+      },
+      "name": "webhook_events",
+      "schema": "public",
+      "indexes": [
+        {
+          "keyName": "webhook_events_reference_index",
+          "columnNames": [
+            "reference"
+          ],
+          "composite": false,
+          "constraint": false,
+          "primary": false,
+          "unique": false
+        },
+        {
+          "keyName": "webhook_events_provider_event_id_unique",
+          "columnNames": [
+            "provider",
+            "event_id"
+          ],
+          "composite": true,
+          "constraint": true,
+          "primary": false,
+          "unique": true
+        },
+        {
+          "keyName": "webhook_events_pkey",
+          "columnNames": [
+            "id"
+          ],
+          "composite": false,
+          "constraint": true,
+          "primary": true,
+          "unique": true
+        }
+      ],
+      "checks": [],
+      "foreignKeys": {},
       "nativeEnums": {}
     }
   ],

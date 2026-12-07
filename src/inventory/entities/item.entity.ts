@@ -41,14 +41,14 @@ export class Item extends TenantEntity {
   @OneToMany(() => ItemAttribute, (attribute) => attribute.item)
   attributes = new Collection<ItemAttribute>(this);
 
-  @Property({ type: 'decimal', precision: 10, scale: 2 })
-  costPrice!: number; // Purchase price in kobo/cents
+  @Property({ type: 'decimal', precision: 14, scale: 2 })
+  costPrice!: number; // Purchase price in naira/cents
 
-  @Property({ type: 'decimal', precision: 10, scale: 2 })
-  sellingPrice!: number; // Selling price in kobo/cents
+  @Property({ type: 'decimal', precision: 14, scale: 2 })
+  sellingPrice!: number; // Selling price in naira/cents
 
-  @Property({ type: 'decimal', precision: 10, scale: 2, nullable: true })
-  discountPrice?: number; // Discounted price in kobo/cents
+  @Property({ type: 'decimal', precision: 14, scale: 2, nullable: true })
+  discountPrice?: number; // Discounted price in naira/cents
 
   @Property({ type: 'varchar', length: 10, default: 'NGN' })
   currency: string = 'NGN';

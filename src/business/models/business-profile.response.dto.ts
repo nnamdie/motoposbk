@@ -25,6 +25,9 @@ export class BusinessProfileResponseDto {
   @ApiProperty({ example: 'https://example.com/logo.jpg' })
   logo?: string;
 
+  @ApiProperty({ example: 'https://example.com/banner.jpg', required: false })
+  banner?: string;
+
   @ApiProperty({ example: 'Innovative tech solutions for modern businesses' })
   description?: string;
 

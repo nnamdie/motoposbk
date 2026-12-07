@@ -1,11 +1,14 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   ParseIntPipe,
   Post,
+  Put,
   Query,
+  UploadedFile,
   UseGuards,
 } from '@nestjs/common';
 import {
@@ -16,6 +19,8 @@ import {
 } from '@nestjs/swagger';
 
 import { ApiPaginatedResponse } from '@/common/decorators/api-paginated-response.decorator';
+import { ApiBaseResponse } from '@/common/decorators/base-response.decorator';
+import { ok, paginated } from '@/common/utils/response';
 
 import {
   PERMISSIONS,
@@ -37,11 +42,17 @@ import {
   PaginatedResponseDto,
 } from '../../common/models/base-response.dto';
 import { PaginatedQueryDto } from '../../common/models/paginated-query.dto';
+import { ImageUpload } from '../../storage/image-upload.decorator';
+import { UploadedImage } from '../../storage/storage.service';
 import { AddStockRequestDto } from '../models/add-stock.request.dto';
 import { CreateItemRequestDto } from '../models/create-item.request.dto';
 import { CreateReservationRequestDto } from '../models/create-reservation.request.dto';
 import { ItemResponseDto } from '../models/item.response.dto';
+import { ListReservationsRequestDto } from '../models/list-reservations.request.dto';
+import { RemoveItemImageRequestDto } from '../models/remove-item-image.request.dto';
+import { ReservationResponseDto } from '../models/reservation.response.dto';
 import { StockEntryResponseDto } from '../models/stock-entry.response.dto';
+import { UpdateItemRequestDto } from '../models/update-item.request.dto';
 import { InventoryService } from '../services/inventory.service';
 
 @ApiTags('Inventory')
@@ -190,7 +201,7 @@ export class InventoryController {
     @GetTenantContext() tenantContext: TenantContext,
     @CurrentUser() currentUser: AuthenticatedUser,
     @Body() dto: CreateReservationRequestDto,
-  ): Promise<BaseResponseDto<any>> {
+  ): Promise<BaseResponseDto<ReservationResponseDto>> {
     const result = await this.inventoryService.createReservation(
       tenantContext.businessId,
       dto,
@@ -203,5 +214,163 @@ export class InventoryController {
       message: 'Reservation created successfully',
       timestamp: new Date().toISOString(),
     };
+  }
+
+  @Put('items/:itemId')
+  @RequirePermissions(PERMISSIONS.ITEMS.UPDATE)
+  @ApiOperation({
+    summary: 'Update item details, pricing or status',
+    description: 'Stock levels change only through stock entries.',
+  })
+  @ApiBaseResponse({ status: 200, type: ItemResponseDto })
+  async updateItem(
+    @GetTenantContext() tenantContext: TenantContext,
+    @CurrentUser() currentUser: AuthenticatedUser,
+    @Param('itemId', ParseIntPipe) itemId: number,
+    @Body() dto: UpdateItemRequestDto,
+  ): Promise<BaseResponseDto<ItemResponseDto>> {
+    return ok(
+      await this.inventoryService.updateItem(
+        tenantContext.businessId,
+        itemId,
+        dto,
+        currentUser.user,
+      ),
+      'Item updated',
+    );
+  }
+
+  @Post('items/:itemId/images')
+  @RequirePermissions(PERMISSIONS.ITEMS.UPDATE)
+  @ImageUpload()
+  @ApiOperation({
+    summary: 'Upload an item photo',
+    description: 'JPEG, PNG or WebP up to 5MB, at most 10 photos per item.',
+  })
+  @ApiBaseResponse({ status: 201, type: ItemResponseDto })
+  async addItemImage(
+    @GetTenantContext() tenantContext: TenantContext,
+    @CurrentUser() currentUser: AuthenticatedUser,
+    @Param('itemId', ParseIntPipe) itemId: number,
+    @UploadedFile() file: UploadedImage,
+  ): Promise<BaseResponseDto<ItemResponseDto>> {
+    return ok(
+      await this.inventoryService.addItemImage(
+        tenantContext.businessId,
+        itemId,
+        file,
+        currentUser.user,
+      ),
+      'Image added',
+    );
+  }
+
+  @Delete('items/:itemId/images')
+  @RequirePermissions(PERMISSIONS.ITEMS.UPDATE)
+  @ApiOperation({ summary: 'Remove an item photo' })
+  @ApiBaseResponse({ status: 200, type: ItemResponseDto })
+  async removeItemImage(
+    @GetTenantContext() tenantContext: TenantContext,
+    @CurrentUser() currentUser: AuthenticatedUser,
+    @Param('itemId', ParseIntPipe) itemId: number,
+    @Body() dto: RemoveItemImageRequestDto,
+  ): Promise<BaseResponseDto<ItemResponseDto>> {
+    return ok(
+      await this.inventoryService.removeItemImage(
+        tenantContext.businessId,
+        itemId,
+        dto.url,
+        currentUser.user,
+      ),
+      'Image removed',
+    );
+  }
+
+  @Delete('items/:itemId')
+  @RequirePermissions(PERMISSIONS.ITEMS.DELETE)
+  @ApiOperation({
+    summary: 'Discontinue an item',
+    description:
+      'Soft delete. The item disappears from listings but past orders keep it.',
+  })
+  @ApiBaseResponse({ status: 200, type: ItemResponseDto })
+  async discontinueItem(
+    @GetTenantContext() tenantContext: TenantContext,
+    @CurrentUser() currentUser: AuthenticatedUser,
+    @Param('itemId', ParseIntPipe) itemId: number,
+  ): Promise<BaseResponseDto<ItemResponseDto>> {
+    return ok(
+      await this.inventoryService.discontinueItem(
+        tenantContext.businessId,
+        itemId,
+        currentUser.user,
+      ),
+      'Item discontinued',
+    );
+  }
+
+  @Get('items/:itemId/stock')
+  @RequirePermissions(PERMISSIONS.INVENTORY.VIEW)
+  @ApiOperation({ summary: 'Stock movement history for an item' })
+  @ApiPaginatedResponse({ status: 200, type: StockEntryResponseDto })
+  async getStockHistory(
+    @GetTenantContext() tenantContext: TenantContext,
+    @Param('itemId', ParseIntPipe) itemId: number,
+    @Query() query: PaginatedQueryDto,
+  ): Promise<PaginatedResponseDto<StockEntryResponseDto>> {
+    const { entries, total } = await this.inventoryService.getStockHistory(
+      tenantContext.businessId,
+      itemId,
+      query,
+    );
+
+    return paginated(entries, total, query);
+  }
+
+  @Get('low-stock')
+  @RequirePermissions(PERMISSIONS.INVENTORY.VIEW)
+  @ApiOperation({ summary: 'Active items at or below their reorder level' })
+  async getLowStock(
+    @GetTenantContext() tenantContext: TenantContext,
+  ): Promise<BaseResponseDto<ItemResponseDto[]>> {
+    return ok(
+      await this.inventoryService.getLowStockItems(tenantContext.businessId),
+    );
+  }
+
+  @Get('reservations')
+  @RequirePermissions(PERMISSIONS.INVENTORY.VIEW)
+  @ApiOperation({ summary: 'List reservations (pre-orders waiting for stock)' })
+  @ApiPaginatedResponse({ status: 200, type: ReservationResponseDto })
+  async listReservations(
+    @GetTenantContext() tenantContext: TenantContext,
+    @Query() query: ListReservationsRequestDto,
+  ): Promise<PaginatedResponseDto<ReservationResponseDto>> {
+    const { reservations, total } =
+      await this.inventoryService.listReservations(
+        tenantContext.businessId,
+        query,
+      );
+
+    return paginated(reservations, total, query);
+  }
+
+  @Post('reservations/:reservationId/cancel')
+  @RequirePermissions(PERMISSIONS.INVENTORY.MANAGE)
+  @ApiOperation({
+    summary: 'Cancel a manual reservation and release its stock',
+  })
+  @ApiBaseResponse({ status: 201, type: ReservationResponseDto })
+  async cancelReservation(
+    @GetTenantContext() tenantContext: TenantContext,
+    @Param('reservationId', ParseIntPipe) reservationId: number,
+  ): Promise<BaseResponseDto<ReservationResponseDto>> {
+    return ok(
+      await this.inventoryService.cancelReservation(
+        tenantContext.businessId,
+        reservationId,
+      ),
+      'Reservation cancelled',
+    );
   }
 }

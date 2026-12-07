@@ -24,7 +24,7 @@ export class AddStockRequestDto {
 
   @ApiProperty({
     example: 80000000,
-    description: 'Unit cost in kobo for incoming stock',
+    description: 'Unit cost in naira for incoming stock',
     required: false,
   })
   @IsOptional()

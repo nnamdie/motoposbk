@@ -35,19 +35,19 @@ export class Order extends TenantEntity {
   @OneToMany(() => OrderItem, (orderItem) => orderItem.order)
   items = new Collection<OrderItem>(this);
 
-  @Property({ type: 'decimal', precision: 10, scale: 2 })
+  @Property({ type: 'decimal', precision: 14, scale: 2 })
   subtotal!: number; // Sum of all line items
 
-  @Property({ type: 'decimal', precision: 10, scale: 2, default: 0 })
+  @Property({ type: 'decimal', precision: 14, scale: 2, default: 0 })
   taxAmount: number = 0;
 
-  @Property({ type: 'decimal', precision: 10, scale: 2, default: 0 })
+  @Property({ type: 'decimal', precision: 14, scale: 2, default: 0 })
   discountAmount: number = 0;
 
-  @Property({ type: 'decimal', precision: 10, scale: 2, default: 0 })
+  @Property({ type: 'decimal', precision: 14, scale: 2, default: 0 })
   shippingAmount: number = 0;
 
-  @Property({ type: 'decimal', precision: 10, scale: 2 })
+  @Property({ type: 'decimal', precision: 14, scale: 2 })
   total!: number; // subtotal + tax + shipping - discount
 
   @Property({ type: 'varchar', length: 10, default: 'NGN' })

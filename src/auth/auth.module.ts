@@ -12,6 +12,7 @@ import { Member } from './entities/member.entity';
 import { Permission } from './entities/permission.entity';
 import { Role } from './entities/role.entity';
 import { User } from './entities/user.entity';
+import { AccessControlService } from './services/access-control.service';
 import { AuthService } from './services/auth.service';
 import { JwtStrategy } from './strategies/jwt.strategy';
 
@@ -38,7 +39,14 @@ import { JwtStrategy } from './strategies/jwt.strategy';
     NotificationsModule,
   ],
   controllers: [AuthController],
-  providers: [AuthService, JwtStrategy],
-  exports: [AuthService, JwtStrategy, PassportModule, JwtModule],
+  providers: [AuthService, AccessControlService, JwtStrategy],
+  exports: [
+    AuthService,
+    AccessControlService,
+    JwtStrategy,
+    PassportModule,
+    JwtModule,
+    MikroOrmModule,
+  ],
 })
 export class AuthModule {}

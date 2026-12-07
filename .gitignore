@@ -53,3 +53,4 @@ lerna-debug.log*
 
 # Mikro-ORM
 temp/
+uploads/

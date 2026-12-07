@@ -319,8 +319,9 @@ export class NotificationDispatchService {
         try {
           // Use the correct path resolution for template files
           const templatePath = path.join(
-            process.cwd(),
-            'src/notifications/templates',
+            __dirname,
+            '..',
+            'templates',
             channelConfig.textTemplateSource,
           );
 

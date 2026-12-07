@@ -10,8 +10,10 @@ import {
 import { User } from '../../auth/entities/user.entity';
 import { PaginatedQueryDto } from '../../common/models/paginated-query.dto';
 import { generateReference } from '../../common/utils/helpers';
+import { getTenantBusiness } from '../../common/utils/tenant';
 import { Item } from '../../inventory/entities/item.entity';
 import { Reservation } from '../../inventory/entities/reservation.entity';
+import { ItemStatus } from '../../inventory/enums/item-status.enum';
 import { ReservationStatus } from '../../inventory/enums/reservation-status.enum';
 import { ReservationType } from '../../inventory/enums/reservation-type.enum';
 import { Customer } from '../entities/customer.entity';
@@ -39,6 +41,7 @@ import { OrderResponseDto } from '../models/order.response.dto';
 import { OrderItemRequestDto } from '../models/order-item.request.dto';
 import { PaymentResponseDto } from '../models/payment.response.dto';
 import { PaymentDistributionResponseDto } from '../models/payment-distribution.response.dto';
+import { PaymentConfirmationService } from './payment-confirmation.service';
 import { PaymentProviderService } from './payment-provider.service';
 import { PaymentScheduleService } from './payment-schedule.service';
 
@@ -65,6 +68,7 @@ export class OrdersService {
     private readonly em: EntityManager,
     private readonly paymentProviderService: PaymentProviderService,
     private readonly paymentScheduleService: PaymentScheduleService,
+    private readonly paymentConfirmationService: PaymentConfirmationService,
   ) {}
 
   async calculateCart(
@@ -144,6 +148,8 @@ export class OrdersService {
     createdBy: User,
   ): Promise<OrderResponseDto> {
     return await this.em.transactional(async (em) => {
+      const business = await getTenantBusiness(em, businessId);
+
       // Find or create customer
       const customer = await this.findOrCreateCustomer(
         businessId,
@@ -171,7 +177,7 @@ export class OrdersService {
 
       // Create order
       const order = em.create(Order, {
-        business: { ggId: businessId },
+        business,
         orderNumber: generateReference('ORD'),
         customer,
         type:
@@ -193,18 +199,17 @@ export class OrdersService {
 
       await em.persistAndFlush(order);
 
-      // Create order items and handle stock allocation
-      await Promise.all([
-        this.createOrderItems(
-          businessId,
-          order,
-          itemsData,
-          dto.items,
-          createdBy,
-          em,
-        ),
-        this.processOrderPayment(businessId, order, dto, createdBy, em),
-      ]);
+      // Allocate stock first, then take payment (same EntityManager,
+      // so these must not run concurrently)
+      await this.createOrderItems(
+        businessId,
+        order,
+        itemsData,
+        dto.items,
+        createdBy,
+        em,
+      );
+      await this.processOrderPayment(businessId, order, dto, createdBy, em);
 
       // Load order with relations
       await em.populate(order, ['customer', 'items']);
@@ -345,7 +350,7 @@ export class OrdersService {
     }
 
     const invoice = this.invoiceRepository.create({
-      business: businessId,
+      business: order.business,
       invoiceNumber: generateReference('INV'),
       order,
       customer: order.customer,
@@ -411,70 +416,46 @@ export class OrdersService {
     createdBy: User,
   ): Promise<PaymentResponseDto> {
     return await this.em.transactional(async (em) => {
+      // Lock the bare row (FOR UPDATE can't span the outer joins of populate)
       const invoice = await em.findOne(
         Invoice,
         {
           id: invoiceId,
           business: { ggId: businessId },
         },
-        {
-          populate: ['customer'],
-        },
+        { lockMode: LockMode.PESSIMISTIC_WRITE },
       );
 
       if (!invoice) {
         throw new NotFoundException('Invoice not found');
       }
+      await em.populate(invoice, ['customer', 'order']);
 
-      if (dto.amount > invoice.balanceAmount) {
+      if (invoice.status === InvoiceStatus.VOIDED) {
+        throw new BadRequestException('Cannot pay a voided invoice');
+      }
+
+      if (dto.amount > Number(invoice.balanceAmount)) {
         throw new BadRequestException('Payment amount exceeds invoice balance');
       }
 
       // Determine payment type based on whether invoice has payment schedules
-      const existingSchedules = await em.find(PaymentSchedule, {
-        business: { ggId: businessId },
-        invoice: invoice,
-      });
+      const scheduleCount = await em.count(PaymentSchedule, { invoice });
       const paymentType =
-        existingSchedules.length > 0
-          ? PaymentType.INSTALLMENT
-          : PaymentType.ONE_TIME;
+        scheduleCount > 0 ? PaymentType.INSTALLMENT : PaymentType.ONE_TIME;
 
-      let bankDetails: any = null;
-      let provider: string | undefined;
-
-      // For bank transfer payments, generate bank details
-      if (dto.method === PaymentMethod.BANK_TRANSFER) {
-        const paymentReference = generateReference('PAY');
-
-        const bankTransferRequest = {
-          amount: dto.amount,
-          currency: invoice.currency,
-          customerName: invoice.customer.fullName,
-          customerPhone: invoice.customer.phone,
-          reference: paymentReference,
-          description: `Payment for Invoice ${invoice.invoiceNumber}`,
-          expiryMinutes: 60 * 24, // 24 hours
-          // Add required metadata for payment context
-          metadata: {
-            invoiceId: invoice.id,
-            orderId: invoice.order.id,
-            paymentType: (paymentType === PaymentType.INSTALLMENT
-              ? 'Installment'
-              : 'OneTime') as 'OneTime' | 'DownPayment' | 'Installment',
-            expectedAmount: dto.amount,
-            businessId: businessId,
-          },
-        };
-
-        const result =
-          await this.paymentProviderService.generateBankDetails(
-            bankTransferRequest,
-          );
-
-        bankDetails = result.bankDetails;
-        provider = result.provider;
-      }
+      const transfer =
+        dto.method === PaymentMethod.BANK_TRANSFER
+          ? await this.requestBankTransfer(
+              businessId,
+              invoice,
+              dto.amount,
+              paymentType === PaymentType.INSTALLMENT
+                ? 'Installment'
+                : 'OneTime',
+              `Payment for Invoice ${invoice.invoiceNumber}`,
+            )
+          : undefined;
 
       const payment = em.create(Payment, {
         business: invoice.business,
@@ -484,98 +465,80 @@ export class OrdersService {
         amount: dto.amount,
         method: dto.method,
         type: paymentType,
+        isDownPayment: false,
         status:
           dto.method === PaymentMethod.CASH
             ? PaymentStatus.COMPLETED
             : PaymentStatus.PENDING,
-        provider,
-        externalReference: dto.externalReference,
+        provider: transfer?.provider,
+        externalReference: transfer?.reference ?? dto.externalReference,
         reference: dto.reference,
         notes: dto.notes,
         paidAt: dto.method === PaymentMethod.CASH ? new Date() : undefined,
-        // Bank transfer details
-        bankName: bankDetails?.bankName,
-        accountNumber: bankDetails?.accountNumber,
-        accountName: bankDetails?.accountName,
-        bankDetailsExpiryDate: bankDetails?.expiryDate,
+        bankName: transfer?.bankDetails.bankName,
+        accountNumber: transfer?.bankDetails.accountNumber,
+        accountName: transfer?.bankDetails.accountName,
+        bankDetailsExpiryDate: transfer?.bankDetails.expiryDate,
         createdBy,
       });
 
-      await em.persistAndFlush(payment);
+      await em.flush();
 
       let distributionResponse: PaymentDistributionResponseDto | undefined;
 
-      // Only update invoice amounts for completed payments (cash)
-      if (dto.method === PaymentMethod.CASH) {
-        if (paymentType === PaymentType.INSTALLMENT) {
-          // Distribute payment across schedules with overpayment handling
-          const distributionResult =
-            await this.paymentScheduleService.distributePayment(
-              businessId,
-              invoice.id,
-              dto.amount,
-            );
-
-          // Convert to response DTO
-          distributionResponse =
-            this.paymentScheduleService.mapToPaymentDistributionResponse(
-              distributionResult,
-              dto.amount,
-            );
-
-          this.logger.log(distributionResponse.summary);
-
-          // Handle excess amount (overpayment)
-          if (distributionResult.excessAmount > 0) {
-            payment.notes =
-              (payment.notes || '') +
-              `\nOverpayment of ₦${distributionResult.excessAmount.toLocaleString()} recorded`;
-          }
-
-          // Update invoice amounts based on schedule distribution
-          const updatedSchedules = await em.find(PaymentSchedule, {
-            business: { ggId: businessId },
-            invoice: invoice,
-          });
-
-          const totalPaid = updatedSchedules.reduce(
-            (sum, s) => sum + s.amountPaid,
-            0,
+      if (payment.status === PaymentStatus.COMPLETED) {
+        const distribution =
+          await this.paymentConfirmationService.applyCompletedPayment(
+            payment,
+            em,
           );
 
-          invoice.paidAmount = totalPaid;
-          invoice.balanceAmount = invoice.total - totalPaid;
-
-          if (distributionResult.invoiceFullyPaid) {
-            invoice.status = InvoiceStatus.PAID;
-            invoice.paidAt = new Date();
-          } else if (invoice.paidAmount > 0) {
-            invoice.status = InvoiceStatus.PARTIAL_PAID;
-          }
-        } else {
-          // No payment schedule, handle as regular payment
-          invoice.paidAmount += dto.amount;
-          invoice.balanceAmount = invoice.total - invoice.paidAmount;
-
-          if (invoice.balanceAmount <= 0) {
-            invoice.status = InvoiceStatus.PAID;
-            invoice.paidAt = new Date();
-          } else if (invoice.paidAmount > 0) {
-            invoice.status = InvoiceStatus.PARTIAL_PAID;
-          }
+        if (distribution) {
+          distributionResponse =
+            this.paymentScheduleService.mapToPaymentDistributionResponse(
+              distribution,
+              dto.amount,
+            );
+          this.logger.log(distributionResponse.summary);
         }
-
-        await em.persistAndFlush(invoice);
       }
 
-      const baseResponse = this.mapToPaymentResponse(payment);
-
-      // Return enhanced response with distribution info
       return {
-        ...baseResponse,
+        ...this.mapToPaymentResponse(payment),
         distribution: distributionResponse,
       };
     });
+  }
+
+  /**
+   * Ask the configured provider for a temporary account to receive a transfer.
+   */
+  private async requestBankTransfer(
+    businessId: string,
+    invoice: Invoice,
+    amount: number,
+    paymentType: 'OneTime' | 'DownPayment' | 'Installment',
+    description: string,
+  ) {
+    const reference = generateReference('TRF');
+    const result = await this.paymentProviderService.generateBankDetails({
+      amount,
+      currency: invoice.currency,
+      customerName: invoice.customer.fullName,
+      customerPhone: invoice.customer.phone,
+      reference,
+      description,
+      expiryMinutes: 60 * 24, // 24 hours
+      metadata: {
+        invoiceId: invoice.id,
+        orderId: invoice.order.id,
+        paymentType,
+        expectedAmount: amount,
+        businessId,
+      },
+    });
+
+    return { reference, ...result };
   }
 
   private async processOrderPayment(
@@ -613,7 +576,6 @@ export class OrdersService {
         );
       }
     }
-    // Create invoice first
     const invoice = em.create(Invoice, {
       business: order.business,
       invoiceNumber: generateReference('INV'),
@@ -632,50 +594,21 @@ export class OrdersService {
       createdBy,
     });
 
-    await em.persistAndFlush(invoice);
+    await em.flush();
 
-    // Determine payment amount
-    let paymentAmount = order.total;
+    const isInstallment = dto.paymentType === PaymentType.INSTALLMENT;
+    const paymentAmount = isInstallment ? dto.downPaymentAmount : order.total;
 
-    if (dto.paymentType === PaymentType.INSTALLMENT && dto.downPaymentAmount) {
-      paymentAmount = dto.downPaymentAmount;
-    }
-
-    let bankDetails: any = null;
-    let provider: string | undefined;
-
-    // For bank transfer payments, generate bank details
-    if (dto.paymentMethod === PaymentMethod.BANK_TRANSFER) {
-      const paymentReference = generateReference('PAY');
-
-      const bankTransferRequest = {
-        amount: paymentAmount,
-        currency: order.currency,
-        customerName: order.customer.fullName,
-        customerPhone: order.customer.phone,
-        reference: paymentReference,
-        description: `Payment for Order ${order.orderNumber}`,
-        expiryMinutes: 60 * 24, // 24 hours
-        // NEW: Add metadata for payment context
-        metadata: {
-          invoiceId: invoice.id,
-          orderId: order.id,
-          paymentType: (dto.paymentType === PaymentType.INSTALLMENT
-            ? 'DownPayment'
-            : 'OneTime') as 'OneTime' | 'DownPayment' | 'Installment',
-          expectedAmount: paymentAmount,
-          businessId: businessId,
-        },
-      };
-
-      const result =
-        await this.paymentProviderService.generateBankDetails(
-          bankTransferRequest,
-        );
-
-      bankDetails = result.bankDetails;
-      provider = result.provider;
-    }
+    const transfer =
+      dto.paymentMethod === PaymentMethod.BANK_TRANSFER
+        ? await this.requestBankTransfer(
+            businessId,
+            invoice,
+            paymentAmount,
+            isInstallment ? 'DownPayment' : 'OneTime',
+            `Payment for Order ${order.orderNumber}`,
+          )
+        : undefined;
 
     const payment = em.create(Payment, {
       business: order.business,
@@ -685,29 +618,27 @@ export class OrdersService {
       amount: paymentAmount,
       method: dto.paymentMethod,
       type: dto.paymentType,
+      isDownPayment: isInstallment,
       status:
         dto.paymentMethod === PaymentMethod.CASH
           ? PaymentStatus.COMPLETED
           : PaymentStatus.PENDING,
-      provider,
-      // Bank transfer details
-      bankName: bankDetails?.bankName,
-      accountNumber: bankDetails?.accountNumber,
-      accountName: bankDetails?.accountName,
-      bankDetailsExpiryDate: bankDetails?.expiryDate,
+      provider: transfer?.provider,
+      externalReference: transfer?.reference,
+      bankName: transfer?.bankDetails.bankName,
+      accountNumber: transfer?.bankDetails.accountNumber,
+      accountName: transfer?.bankDetails.accountName,
+      bankDetailsExpiryDate: transfer?.bankDetails.expiryDate,
       paidAt: dto.paymentMethod === PaymentMethod.CASH ? new Date() : undefined,
       createdBy,
     });
 
-    await em.persistAndFlush(payment);
+    await em.flush();
 
-    // Generate payment schedule for installments
-    if (
-      dto.paymentType === PaymentType.INSTALLMENT &&
-      dto.installmentFrequency
-    ) {
+    // Installment schedule covers what remains after the down payment
+    if (isInstallment && dto.installmentFrequency) {
       const installmentPlan: InstallmentPlan = {
-        totalAmount: order.total,
+        totalAmount: Number(order.total),
         downPaymentAmount: paymentAmount,
         frequency: dto.installmentFrequency,
         numberOfInstallments: dto.numberOfInstallments,
@@ -728,30 +659,8 @@ export class OrdersService {
       );
     }
 
-    // Update invoice for completed cash payments
-    if (dto.paymentMethod === PaymentMethod.CASH) {
-      if (dto.paymentType === PaymentType.INSTALLMENT) {
-        // For installment cash payments, distribute across schedule
-        await this.paymentScheduleService.distributePayment(
-          businessId,
-          invoice.id,
-          paymentAmount,
-          1, // Apply to first installment
-        );
-      } else {
-        // For one-time cash payments, mark invoice as paid
-        invoice.paidAmount = paymentAmount;
-        invoice.balanceAmount = invoice.total - paymentAmount;
-
-        if (invoice.balanceAmount <= 0) {
-          invoice.status = InvoiceStatus.PAID;
-          invoice.paidAt = new Date();
-        } else {
-          invoice.status = InvoiceStatus.PARTIAL_PAID;
-        }
-
-        await em.persistAndFlush(invoice);
-      }
+    if (payment.status === PaymentStatus.COMPLETED) {
+      await this.paymentConfirmationService.applyCompletedPayment(payment, em);
     }
 
     return payment;
@@ -772,7 +681,7 @@ export class OrdersService {
     if (!customer) {
       // Create new customer
       customer = em.create(Customer, {
-        business: { ggId: businessId },
+        business: await getTenantBusiness(em, businessId),
         firstName: customerInfo.firstName,
         lastName: customerInfo.lastName,
         phone: customerInfo.phone,
@@ -804,8 +713,25 @@ export class OrdersService {
       },
     );
 
-    if (items.length !== itemIds.length) {
+    if (items.length !== new Set(itemIds).size) {
       throw new BadRequestException('Some items not found');
+    }
+
+    for (const orderItem of orderItems) {
+      const item = items.find((i) => i.id === orderItem.itemId);
+
+      if (item.status !== ItemStatus.ACTIVE) {
+        throw new BadRequestException(`${item.name} is not available for sale`);
+      }
+      if (
+        item.trackStock &&
+        !item.allowPreOrder &&
+        item.availableStock < orderItem.quantity
+      ) {
+        throw new BadRequestException(
+          `Only ${item.availableStock} ${item.name} in stock and pre-orders are not allowed`,
+        );
+      }
     }
 
     return items;
@@ -824,13 +750,13 @@ export class OrdersService {
       if (!item) continue;
 
       // Use actual item price (no price injection allowed)
-      const unitPrice = item.sellingPrice;
+      const unitPrice = Number(item.sellingPrice);
       const lineTotal = orderItem.quantity * unitPrice;
 
       subtotal += lineTotal;
 
       // Check if item requires pre-order
-      if (item.availableStock < orderItem.quantity) {
+      if (item.trackStock && item.availableStock < orderItem.quantity) {
         isPreOrder = true;
       }
     }
@@ -853,10 +779,13 @@ export class OrdersService {
 
       if (!item) continue;
 
-      // Use actual item price (no price injection allowed)
-      const unitPrice = item.sellingPrice;
-      const lineTotal = orderItemData.quantity * unitPrice;
-      const isPreOrder = item.availableStock < orderItemData.quantity;
+      const quantity = orderItemData.quantity;
+      const unitPrice = Number(item.sellingPrice); // never trust client prices
+      const lineTotal = quantity * unitPrice;
+      const allocated = item.trackStock
+        ? Math.min(item.availableStock, quantity)
+        : quantity;
+      const shortfall = quantity - allocated;
 
       const orderItem = em.create(OrderItem, {
         business: order.business,
@@ -864,53 +793,43 @@ export class OrdersService {
         item,
         itemSku: item.sku,
         itemName: item.name,
-        quantity: orderItemData.quantity,
+        quantity,
         unitPrice,
         discountAmount: 0,
         lineTotal,
-        isPreOrder,
+        isPreOrder: shortfall > 0,
+        reservedQuantity: item.trackStock ? allocated : 0,
+        fulfilledQuantity: allocated,
         notes: orderItemData.notes,
         createdBy,
       });
 
-      // Handle stock allocation
-      if (isPreOrder) {
-        // Create reservation for out-of-stock items
-        const reservation = em.create(Reservation, {
-          business: order.business,
-          item,
-          quantity: orderItemData.quantity - item.availableStock,
-          type: ReservationType.ORDER,
-          status: ReservationStatus.ACTIVE,
-          reference: order.orderNumber,
-          reservedBy: createdBy,
-          createdBy,
-        });
+      if (item.trackStock) {
+        // Hold what is on the shelf for this order
+        item.reservedStock += allocated;
 
-        await em.persistAndFlush(reservation);
-
-        // Reserve available stock
-        if (item.availableStock > 0) {
-          const reservedQty = Math.min(
-            item.availableStock,
-            orderItemData.quantity,
-          );
-
-          item.reservedStock += reservedQty;
-          orderItem.reservedQuantity = reservedQty;
-          orderItem.fulfilledQuantity = reservedQty;
+        // Queue the rest; it is allocated when stock arrives
+        if (shortfall > 0) {
+          em.create(Reservation, {
+            business: order.business,
+            item,
+            orderItem,
+            quantity: shortfall,
+            type: ReservationType.ORDER,
+            status: ReservationStatus.ACTIVE,
+            reference: order.orderNumber,
+            customerName: order.customer.fullName,
+            customerPhone: order.customer.phone,
+            reservedBy: createdBy,
+            createdBy,
+          });
         }
-      } else {
-        // Reserve full quantity from available stock
-        item.reservedStock += orderItemData.quantity;
-        orderItem.reservedQuantity = orderItemData.quantity;
-        orderItem.fulfilledQuantity = orderItemData.quantity;
       }
 
-      await em.persistAndFlush([item, orderItem]);
       orderItems.push(orderItem);
     }
 
+    await em.flush();
     return orderItems;
   }
 
@@ -983,7 +902,7 @@ export class OrdersService {
     };
   }
 
-  private mapToInvoiceResponse(invoice: Invoice): InvoiceResponseDto {
+  mapToInvoiceResponse(invoice: Invoice): InvoiceResponseDto {
     return {
       id: invoice.id,
       invoiceNumber: invoice.invoiceNumber,
@@ -1016,7 +935,7 @@ export class OrdersService {
     };
   }
 
-  private mapToPaymentResponse(payment: Payment): PaymentResponseDto {
+  mapToPaymentResponse(payment: Payment): PaymentResponseDto {
     return {
       id: payment.id,
       paymentNumber: payment.paymentNumber,

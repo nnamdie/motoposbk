@@ -1,13 +1,25 @@
+import { MikroORM } from '@mikro-orm/core';
 import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 
 import { AppModule } from './app.module';
+import { StorageService } from './storage/storage.service';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  // rawBody is needed to verify payment provider webhook signatures
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    rawBody: true,
+  });
   const configService = app.get(ConfigService);
+
+  if (configService.get('RUN_MIGRATIONS') === 'true') {
+    const applied = await app.get(MikroORM).getMigrator().up();
+
+    console.log(`🗃️  Applied ${applied.length} migration(s)`);
+  }
 
   // Global validation pipe
   app.useGlobalPipes(
@@ -25,6 +37,17 @@ async function bootstrap() {
   const apiPrefix = configService.get('API_PREFIX', 'api');
 
   app.setGlobalPrefix(apiPrefix);
+
+  // Local file storage (STORAGE_DRIVER=local) is served straight from disk
+  const storage = app.get(StorageService);
+
+  if (storage.usesLocalDisk) {
+    app.useStaticAssets(storage.localDir, {
+      prefix: '/uploads/',
+      maxAge: '365d',
+      immutable: true,
+    });
+  }
 
   // CORS configuration
   app.enableCors({

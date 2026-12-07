@@ -10,6 +10,7 @@ import { PaginatedResponseDto } from '@/common/models/base-response.dto';
 
 import { Member } from '../../auth/entities/member.entity';
 import { PaginatedQueryDto } from '../../common/models/paginated-query.dto';
+import { getTenantBusiness } from '../../common/utils/tenant';
 import { Expense } from '../entities/expense.entity';
 import { ExpenseStatus } from '../enums/expense-status.enum';
 import { ApproveExpenseRequestDto } from '../models/approve-expense.request.dto';
@@ -33,13 +34,13 @@ export class ExpenseService {
     currentMember: Member,
   ): Promise<ExpenseResponseDto> {
     const expense = this.expenseRepository.create({
-      business: { ggId: businessId } as any,
-      requester: { id: currentMember.id } as any,
+      business: await getTenantBusiness(this.em, businessId),
+      requester: currentMember,
       amount: dto.amount,
       notes: dto.notes,
       category: dto.category,
       status: ExpenseStatus.PENDING,
-      createdBy: currentMember,
+      createdBy: currentMember.user,
     });
 
     await this.em.persistAndFlush(expense);

@@ -13,13 +13,13 @@ export class PaymentScheduleResponseDto {
   @ApiProperty({ description: 'Due date', example: '2024-02-15' })
   dueDate!: string;
 
-  @ApiProperty({ description: 'Amount due in kobo', example: 25000000 })
+  @ApiProperty({ description: 'Amount due in naira', example: 25000000 })
   amountDue!: number;
 
-  @ApiProperty({ description: 'Amount paid in kobo', example: 25000000 })
+  @ApiProperty({ description: 'Amount paid in naira', example: 25000000 })
   amountPaid!: number;
 
-  @ApiProperty({ description: 'Remaining balance in kobo', example: 0 })
+  @ApiProperty({ description: 'Remaining balance in naira', example: 0 })
   remainingBalance!: number;
 
   @ApiProperty({ description: 'Currency', example: 'NGN' })

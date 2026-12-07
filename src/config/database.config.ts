@@ -1,3 +1,4 @@
+import { Migrator } from '@mikro-orm/migrations';
 import {
   MikroOrmModuleOptions,
   MikroOrmOptionsFactory,
@@ -19,7 +20,8 @@ export class DatabaseConfig implements MikroOrmOptionsFactory {
       dbName: this.configService.get('DB_DATABASE', 'multi_tenant_epos'),
       entities: ['dist/**/*.entity.js'],
       entitiesTs: ['src/**/*.entity.ts'],
-      debug: false,
+      debug: this.configService.get('DB_DEBUG') === 'true',
+      extensions: [Migrator],
       migrations: {
         path: './dist/migrations',
         pathTs: './src/migrations',

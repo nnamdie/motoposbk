@@ -24,7 +24,7 @@ export class StockEntry extends TenantEntity {
   @Property({ type: 'int' })
   newStock!: number; // Stock after this entry
 
-  @Property({ type: 'decimal', precision: 10, scale: 2, nullable: true })
+  @Property({ type: 'decimal', precision: 14, scale: 2, nullable: true })
   unitCost?: number; // Cost per unit for incoming stock
 
   @Property({ type: 'varchar', length: 255, nullable: true })

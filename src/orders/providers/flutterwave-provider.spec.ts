@@ -1,202 +1,200 @@
+/* eslint-disable camelcase -- field names follow the provider API */
 import { ConfigService } from '@nestjs/config';
-import { Test, TestingModule } from '@nestjs/testing';
+import axios from 'axios';
 
 import { CreateBankTransferRequest } from '../models/create-bank-transfer-request.interface';
 import { FlutterwaveProvider } from './flutterwave-provider';
 
-describe('FlutterwaveProvider', () => {
-  let provider: FlutterwaveProvider;
-  let configService: ConfigService;
+jest.mock('axios');
 
-  const mockCreateBankTransferRequest: CreateBankTransferRequest = {
-    amount: 10000,
+describe('FlutterwaveProvider', () => {
+  const http = { post: jest.fn(), get: jest.fn() };
+  let config: Record<string, string | undefined>;
+  let provider: FlutterwaveProvider;
+
+  const request: CreateBankTransferRequest = {
+    amount: 20000,
     currency: 'NGN',
-    customerName: 'John Doe',
-    customerPhone: '+2348012345678',
-    customerEmail: 'john@example.com',
-    reference: 'TEST_REF_123',
-    description: 'Payment for Order ORD_123',
-    expiryMinutes: 1440,
+    customerName: 'Jane Doe',
+    customerPhone: '08012345678',
+    reference: 'TRF_FLW_1',
+    description: 'Installment',
+    expiryMinutes: 60,
     metadata: {
-      invoiceId: 1,
-      orderId: 1,
-      paymentType: 'OneTime',
-      expectedAmount: 10000,
-      businessId: 'business_123',
+      invoiceId: 3,
+      orderId: 4,
+      paymentType: 'Installment',
+      expectedAmount: 20000,
+      businessId: 'XYZ789',
     },
   };
 
-  beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        FlutterwaveProvider,
-        {
-          provide: ConfigService,
-          useValue: {
-            get: jest.fn((key: string) => {
-              switch (key) {
-                case 'FLUTTERWAVE_SECRET_KEY':
-                  return 'FLWSECK_TEST-mock_secret_key';
-                case 'FLUTTERWAVE_PUBLIC_KEY':
-                  return 'FLWPUBK_TEST-mock_public_key';
-                default:
-                  return null;
-              }
-            }),
-          },
-        },
-      ],
-    }).compile();
-
-    provider = module.get<FlutterwaveProvider>(FlutterwaveProvider);
-    configService = module.get<ConfigService>(ConfigService);
-  });
-
-  afterEach(() => {
+  beforeEach(() => {
     jest.clearAllMocks();
+    (axios.create as jest.Mock).mockReturnValue(http);
+    config = {
+      FLUTTERWAVE_SECRET_KEY: 'FLWSECK_TEST',
+      FLUTTERWAVE_PUBLIC_KEY: 'FLWPUBK_TEST',
+      FLUTTERWAVE_WEBHOOK_HASH: 'my-secret-hash',
+    };
+    provider = new FlutterwaveProvider({
+      get: jest.fn((key: string, def?: string) => config[key] ?? def),
+    } as unknown as ConfigService);
   });
 
-  it('should be defined', () => {
-    expect(provider).toBeDefined();
-  });
-
-  it('should have correct provider name', () => {
+  it('is identified as flutterwave', () => {
     expect(provider.providerName).toBe('flutterwave');
+    expect(provider.getSupportedCurrencies()).toEqual(['NGN']);
   });
 
-  describe('isAvailable', () => {
-    it('should return true when API keys are configured', () => {
-      expect(provider.isAvailable()).toBe(true);
-      expect(configService.get).toHaveBeenCalledWith('FLUTTERWAVE_SECRET_KEY');
-      expect(configService.get).toHaveBeenCalledWith('FLUTTERWAVE_PUBLIC_KEY');
-    });
-
-    it('should return false when secret key is missing', () => {
-      (configService.get as jest.Mock).mockImplementation((key: string) => {
-        if (key === 'FLUTTERWAVE_SECRET_KEY') return null;
-        if (key === 'FLUTTERWAVE_PUBLIC_KEY')
-          return 'FLWPUBK_TEST-mock_public_key';
-        return null;
-      });
-
-      expect(provider.isAvailable()).toBe(false);
-    });
-
-    it('should return false when public key is missing', () => {
-      (configService.get as jest.Mock).mockImplementation((key: string) => {
-        if (key === 'FLUTTERWAVE_SECRET_KEY')
-          return 'FLWSECK_TEST-mock_secret_key';
-        if (key === 'FLUTTERWAVE_PUBLIC_KEY') return null;
-        return null;
-      });
-
-      expect(provider.isAvailable()).toBe(false);
-    });
-  });
-
-  describe('getSupportedCurrencies', () => {
-    it('should return supported currencies', () => {
-      const currencies = provider.getSupportedCurrencies();
-
-      expect(currencies).toContain('NGN');
-    });
-  });
-
-  describe('getConfigRequirements', () => {
-    it('should return required configuration keys', () => {
-      const requirements = provider.getConfigRequirements();
-
-      expect(requirements).toContain('FLUTTERWAVE_SECRET_KEY');
-      expect(requirements).toContain('FLUTTERWAVE_PUBLIC_KEY');
-    });
+  it('is available only with both keys', () => {
+    expect(provider.isAvailable()).toBe(true);
+    config.FLUTTERWAVE_SECRET_KEY = undefined;
+    expect(provider.isAvailable()).toBe(false);
   });
 
   describe('generateBankDetails', () => {
-    it('should generate mock bank details', async () => {
-      const result = await provider.generateBankDetails(
-        mockCreateBankTransferRequest,
-      );
+    it('creates a bank_transfer charge and maps the authorization', async () => {
+      http.post.mockResolvedValue({
+        data: {
+          status: 'success',
+          meta: {
+            authorization: {
+              transfer_account: 7824822527,
+              transfer_bank: 'WEMA BANK',
+              account_expiration: '2030-01-01 10:00:00',
+              transfer_note: 'Please make a bank transfer to Moto Hub',
+              transfer_amount: 20000,
+            },
+          },
+        },
+      });
 
-      expect(result).toHaveProperty('bankName', 'Wema Bank');
-      expect(result).toHaveProperty('accountNumber');
-      expect(result).toHaveProperty('accountName', 'FLW-BUSINESS_NAME');
-      expect(result).toHaveProperty(
-        'reference',
-        mockCreateBankTransferRequest.reference,
-      );
-      expect(result).toHaveProperty(
-        'amount',
-        mockCreateBankTransferRequest.amount,
-      );
-      expect(result).toHaveProperty(
-        'currency',
-        mockCreateBankTransferRequest.currency,
-      );
-      expect(result).toHaveProperty('expiryDate');
-      expect(result).toHaveProperty('instructions');
+      const result = await provider.generateBankDetails(request);
+      const [path, body] = http.post.mock.calls[0];
 
-      // Verify account number format (10 digits)
-      expect(result.accountNumber).toMatch(/^\d{10}$/);
-
-      // Verify expiry date is in the future
-      expect(result.expiryDate).toBeInstanceOf(Date);
-      expect(result.expiryDate!.getTime()).toBeGreaterThan(Date.now());
+      expect(path).toBe('/charges?type=bank_transfer');
+      expect(body).toEqual(
+        expect.objectContaining({
+          tx_ref: 'TRF_FLW_1',
+          amount: 20000,
+          currency: 'NGN',
+          is_permanent: false,
+          email: '08012345678@customers.example.com',
+        }),
+      );
+      expect(result).toEqual(
+        expect.objectContaining({
+          bankName: 'WEMA BANK',
+          accountNumber: '7824822527',
+          amount: 20000,
+          reference: 'TRF_FLW_1',
+        }),
+      );
     });
 
-    it('should handle different customer names', async () => {
-      const requestWithDifferentName = {
-        ...mockCreateBankTransferRequest,
-        customerName: 'Jane Smith',
-      };
-
-      const result = await provider.generateBankDetails(
-        requestWithDifferentName,
-      );
-
-      expect(result.accountName).toBe('FLW-BUSINESS_NAME');
-    });
-
-    it('should handle custom expiry minutes', async () => {
-      const requestWithCustomExpiry = {
-        ...mockCreateBankTransferRequest,
-        expiryMinutes: 180, // 3 hours
-      };
-
-      const result = await provider.generateBankDetails(
-        requestWithCustomExpiry,
-      );
-
-      const expectedExpiryTime = Date.now() + 180 * 60 * 1000;
-      const actualExpiryTime = result.expiryDate!.getTime();
-
-      // Allow 1 second tolerance for test execution time
-      expect(Math.abs(actualExpiryTime - expectedExpiryTime)).toBeLessThan(
-        1000,
+    it('throws when Flutterwave returns no account', async () => {
+      http.post.mockResolvedValue({
+        data: { status: 'error', message: 'Unauthorized' },
+      });
+      await expect(provider.generateBankDetails(request)).rejects.toThrow(
+        /Unauthorized/,
       );
     });
   });
 
   describe('verifyPayment', () => {
-    it('should return mock verification result', async () => {
-      const result = await provider.verifyPayment('TEST_REF_123');
+    it('reports a successful transaction', async () => {
+      http.get.mockResolvedValue({
+        data: {
+          status: 'success',
+          data: {
+            id: 288200108,
+            status: 'successful',
+            charged_amount: 20000,
+            currency: 'NGN',
+            created_at: '2026-01-01T10:00:00.000Z',
+          },
+        },
+      });
 
-      expect(result).toHaveProperty('isSuccessful', false);
-      expect(result).toHaveProperty('reference', 'TEST_REF_123');
-      expect(result).toHaveProperty('amount', 0);
-      expect(result).toHaveProperty('currency', 'NGN');
-      expect(result).toHaveProperty(
-        'failureReason',
-        'Payment not yet received',
+      const result = await provider.verifyPayment('TRF_FLW_1');
+
+      expect(http.get).toHaveBeenCalledWith(
+        '/transactions/verify_by_reference',
+        expect.objectContaining({ params: { tx_ref: 'TRF_FLW_1' } }),
       );
-      expect(result).toHaveProperty('metadata');
-      expect(result.metadata).toHaveProperty('paymentType', 'OneTime');
+      expect(result).toEqual(
+        expect.objectContaining({
+          isSuccessful: true,
+          transactionId: '288200108',
+          amount: 20000,
+        }),
+      );
     });
 
-    it('should handle different references', async () => {
-      const testReference = 'DIFFERENT_REF_456';
-      const result = await provider.verifyPayment(testReference);
+    it('reports a missing transaction as not successful', async () => {
+      http.get.mockResolvedValue({
+        data: { status: 'error', message: 'No transaction was found' },
+      });
 
-      expect(result.reference).toBe(testReference);
+      const result = await provider.verifyPayment('nope');
+
+      expect(result.isSuccessful).toBe(false);
+      expect(result.failureReason).toBe('No transaction was found');
+    });
+  });
+
+  describe('webhooks', () => {
+    it('checks the verif-hash header against the configured secret', () => {
+      expect(
+        provider.verifyWebhookSignature('{}', {
+          'verif-hash': 'my-secret-hash',
+        }),
+      ).toBe(true);
+      expect(
+        provider.verifyWebhookSignature('{}', { 'verif-hash': 'wrong' }),
+      ).toBe(false);
+      expect(provider.verifyWebhookSignature('{}', {})).toBe(false);
+    });
+
+    it('rejects all webhooks when no hash is configured', () => {
+      config.FLUTTERWAVE_WEBHOOK_HASH = undefined;
+      expect(
+        provider.verifyWebhookSignature('{}', { 'verif-hash': 'anything' }),
+      ).toBe(false);
+    });
+
+    it('parses charge.completed', () => {
+      const event = provider.parseWebhookEvent({
+        event: 'charge.completed',
+        data: {
+          id: 1,
+          tx_ref: 'TRF_FLW_1',
+          status: 'successful',
+          amount: 20000,
+          charged_amount: 20000,
+          currency: 'NGN',
+        },
+      });
+
+      expect(event).toEqual(
+        expect.objectContaining({
+          reference: 'TRF_FLW_1',
+          isSuccessful: true,
+          amount: 20000,
+          transactionId: '1',
+        }),
+      );
+    });
+
+    it('treats a failed charge as unsuccessful', () => {
+      const event = provider.parseWebhookEvent({
+        event: 'charge.completed',
+        data: { id: 2, tx_ref: 'TRF_FLW_2', status: 'failed', amount: 100 },
+      });
+
+      expect(event.isSuccessful).toBe(false);
     });
   });
 });

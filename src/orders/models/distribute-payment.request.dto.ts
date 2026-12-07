@@ -3,7 +3,7 @@ import { IsNumber, IsOptional, Min } from 'class-validator';
 
 export class DistributePaymentRequestDto {
   @ApiProperty({
-    description: 'Payment amount to distribute across installments (in kobo)',
+    description: 'Payment amount to distribute across installments (in naira)',
     example: 75000000,
   })
   @IsNumber()
